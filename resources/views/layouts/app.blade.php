@@ -181,24 +181,80 @@
             .card { box-shadow:none; animation:none }
             .card::before { display:none }
         }
+        /* C.A.P. admissions visual refresh */
+        :root { color-scheme:light; --brand:#526b88; --brand-2:#405a77; --brand-ink:#fff; --glow:transparent; --ink:#263447; --mute:#617187; --line:#d5dee8; --bg:#eef2f6; --panel:#fff; --panel-2:#f5f8fb; --ok:#21734e; --bad:#a23b42; --warn:#8b5c12; --mono:ui-monospace,"Cascadia Code",Consolas,monospace }
+        body { background:var(--bg); background-attachment:initial; }
+        a { color:#405f82 } a:hover { color:#263f5e }
+        h1,h2,h3,h4 { color:var(--ink); letter-spacing:normal } h3 { font:600 1.12rem/1.35 "Segoe UI",system-ui,sans-serif } h3::before { content:none }
+        header.top { position:sticky; background:rgba(255,255,255,.97); color:var(--ink); padding:.7rem max(1rem,calc((100% - 1120px)/2)); border-bottom:1px solid var(--line); backdrop-filter:blur(8px) }
+        header.top::after, header.top strong::before, header.top strong::after { display:none }
+        header.top strong { font:700 1rem "Segoe UI",system-ui,sans-serif; letter-spacing:0; text-transform:none; color:var(--ink); white-space:nowrap }
+        nav { gap:.25rem } nav a,nav button { color:var(--mute); border-radius:7px; padding:.55rem .7rem; font-size:.9rem; transition:background .15s,color .15s }
+        nav a::after,nav button::after { display:none } nav a:hover,nav button:hover { color:var(--ink); background:#edf2f7 }
+        nav a.active { color:#304d6b; background:#e8eef5; font-weight:700 }
+        main { max-width:1120px; margin:1.5rem auto; padding:0 1.25rem }
+        .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:1.25rem; margin-bottom:1rem; box-shadow:0 2px 8px rgba(30,50,75,.045); animation:none; transition:border-color .15s,box-shadow .15s }
+        .card::before { display:none } .grid>.card:hover { border-color:#bccbd9; box-shadow:0 4px 12px rgba(30,50,75,.07); transform:none }
+        .grid>.card h2 { font:700 1.8rem/1.2 "Segoe UI",system-ui,sans-serif; color:var(--ink) }
+        label { font:600 .88rem/1.4 "Segoe UI",system-ui,sans-serif; color:#45566b; text-transform:none; letter-spacing:0 }
+        input,select,textarea { background:#fff; color:var(--ink); border-color:#c6d1dd; border-radius:7px; min-height:42px }
+        textarea { min-height:unset } input::placeholder,textarea::placeholder { color:#738195 }
+        input:hover,select:hover,textarea:hover { border-color:#8fa2b8 }
+        input:focus,select:focus,textarea:focus { outline:3px solid rgba(82,107,136,.22); outline-offset:1px; border-color:var(--brand); box-shadow:none }
+        a:focus-visible,button:focus-visible { outline:3px solid #263f5e; outline-offset:2px }
+        .btn { background:var(--brand); color:#fff; border-color:var(--brand); border-radius:7px; min-height:42px; padding:.58rem 1rem; font-weight:650; transition:background .15s,border-color .15s }
+        .btn::after { display:none } .btn:hover { background:var(--brand-2); border-color:var(--brand-2); color:#fff; transform:none; box-shadow:none }
+        .btn:active { transform:none } .btn:focus-visible,nav a:focus-visible,nav button:focus-visible { outline:3px solid #263f5e; outline-offset:2px }
+        .btn:disabled,.btn[disabled] { background:#e5eaf0; border-color:#d5dde6; color:#68778a; opacity:1 }
+        .btn.ok { background:#28744f;border-color:#28744f;color:#fff }.btn.ok:hover{background:#1f6040;border-color:#1f6040}
+        .btn.bad { background:#a64349;border-color:#a64349;color:#fff }.btn.bad:hover{background:#89363d;border-color:#89363d}
+        .btn.ghost { background:#fff;color:#405f82;border-color:#b9c7d5 }.btn.ghost:hover{background:#edf2f7;color:#304d6b;border-color:#8fa2b8}
+        .btn.warn { background:#8b5c12;color:#fff;border-color:#8b5c12 }
+        .btn.sm { min-height:36px; padding:.35rem .7rem }
+        .alert { border-radius:8px; animation:none; border-left-width:4px }
+        .alert.success,.alert.ok { background:#edf7f1;color:#245e43;border-color:#4f9a70 }.alert.error{background:#fbefef;color:#87363b;border-color:#bf6268}
+        .err { color:#a23b42 } .badge { font:600 .78rem/1.3 "Segoe UI",system-ui,sans-serif; padding:.2rem .6rem; background:#edf2f7;color:#405a77;border-color:#ccd7e2 }
+        .badge.ok { background:#eaf5ee;color:#215f41;border-color:#bad9c6 }.badge.bad{background:#fbefef;color:#87363b;border-color:#e7c1c3}.badge.warn{background:#fbf4e8;color:#795312;border-color:#e7d4ad}
+        table { min-width:680px } th,td { padding:.75rem .65rem;border-color:var(--line) } th { font:650 .76rem "Segoe UI",system-ui,sans-serif;color:#506176;text-transform:none;letter-spacing:.02em }
+        tbody tr:hover { background:#f5f8fb } code { background:#edf2f7;color:#405a77;border-color:var(--line) }
+        .tracker li { background:#fff;border-color:var(--line);color:#526176;min-height:48px }
+        .dot { background:#e8edf3;color:#526176 } .tracker li.done { border-color:#b9d8c5;background:#f1f8f3;color:#245e43 }.tracker li.done .dot{background:#dcefe2;color:#215f41}
+        .tracker li.current { border-color:#8499b2;background:#f0f4f8;color:#263f5e;font-weight:650 }.tracker li.current .dot{background:#526b88;color:#fff}
+        .tracker li.failed { border-color:#e4bfc2;background:#fbf1f1;color:#87363b }.tracker li.failed .dot{background:#a64349;color:#fff}
+        .progress-timeline{list-style:none;position:relative;margin:1rem 0 0;padding:0 0 0 .1rem}.progress-timeline::before{content:"";position:absolute;left:1rem;top:1rem;bottom:1rem;width:2px;background:#d5dee8}.progress-timeline-item{position:relative;display:flex;align-items:flex-start;gap:.85rem;min-height:3.1rem;padding:0 0 1.1rem}.progress-timeline-item:last-child{padding-bottom:0}.progress-marker{position:relative;z-index:1;flex:0 0 2rem;height:2rem;border:2px solid #c8d2de;border-radius:50%;display:grid;place-items:center;background:#fff;color:#53647a;font-weight:700;font-size:.82rem}.progress-copy{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .65rem;min-height:2rem;padding:.25rem 0}.progress-copy strong{font-size:.96rem;color:#536176}.progress-state{font-size:.78rem;font-weight:650;color:#617187}.progress-timeline-item.is-complete .progress-marker{background:#eaf5ee;border-color:#91c2a3;color:#215f41}.progress-timeline-item.is-complete .progress-copy strong{color:#245e43}.progress-timeline-item.is-current .progress-marker{background:#526b88;border:3px solid #405a77;color:#fff;box-shadow:0 0 0 5px #e8eef5}.progress-timeline-item.is-current .progress-copy strong{color:#263f5e}.progress-timeline-item.is-current .progress-state{padding:.15rem .5rem;border-radius:999px;background:#e8eef5;color:#304d6b}.progress-timeline-item.is-stopped .progress-marker{background:#fbefef;border-color:#bf6268;color:#87363b}.progress-timeline-item.is-stopped .progress-copy strong,.progress-timeline-item.is-stopped .progress-state{color:#87363b}
+        .stage-group { background:#f7f9fb;border-radius:9px } .stage-group:hover{border-color:#c4d0dc}.stage-group-head{background:#fff}
+        .stage-group-head h4{font:650 .95rem "Segoe UI",system-ui,sans-serif;text-transform:none;letter-spacing:0}.stage-group-total{font:600 .78rem "Segoe UI",system-ui,sans-serif;color:#405a77;background:#edf2f7}
+        .stage-row{color:#526176}.stage-row:hover{background:#eaf0f6;color:var(--ink);transform:none}.stage-row.is-active{color:#263f5e;background:#edf2f7;box-shadow:inset 3px 0 #526b88}.stage-key{display:none}
+        .stage-count{font:650 .82rem "Segoe UI",system-ui,sans-serif;background:#e8edf3;color:#526176}.stage-count.has-items{background:#526b88;color:#fff;box-shadow:none}.stage-count.is-terminal{background:#edf0f3;color:#6a7787;box-shadow:none}.stage-row.is-terminal .stage-name{color:#778496}
+        .stat-card .stat-label{color:var(--mute)}
+        .work-queue .card{margin:0;text-decoration:none;color:inherit;display:block}.work-queue a.card:hover{border-color:#9aacc0;box-shadow:0 4px 12px rgba(30,50,75,.08)}.queue-count{font-size:2rem;font-weight:700;line-height:1.1;margin:.4rem 0;color:#304d6b}.queue-title{font-weight:650;color:#263447}.queue-hint{font-size:.88rem;color:var(--mute);margin:.3rem 0 0}
+        .section-heading{margin:0 0 .25rem;font-size:1.12rem}.detail-section{scroll-margin-top:1rem}.detail-section>h3{border-bottom:1px solid var(--line);padding-bottom:.7rem;margin-bottom:1rem}
+        .profile-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;margin:1.25rem 0 0}.profile-detail{padding:.8rem;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;min-width:0}.profile-detail dt{font-size:.8rem;font-weight:650;color:var(--mute);margin-bottom:.2rem}.profile-detail dd{margin:0;overflow-wrap:anywhere;color:var(--ink)}
+        .review-item{border-top:1px solid var(--line);padding:.8rem 0}.review-form{display:grid;grid-template-columns:minmax(140px,.7fr) minmax(180px,1.3fr) auto;gap:.6rem;align-items:end;margin-top:.6rem}
+        .mobile-table-cards{min-width:0;width:100%}.mobile-table-cards tbody tr{display:table-row}.mobile-table-cards td::before{display:none}.table-scroll{overflow-x:auto}.table-scroll:focus{outline:2px solid var(--brand)}
+        .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+        @media(max-width:760px){header.top{position:static;align-items:flex-start;flex-direction:column;padding:.75rem 1rem}header.top nav{width:100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:.1rem 0 .35rem}header.top nav a,header.top nav button{white-space:nowrap}header.top nav form{flex:none}main{margin:1rem auto;padding:0 .8rem}.review-form{grid-template-columns:1fr}.stage-board{grid-template-columns:1fr}.mobile-table-cards tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem .75rem;padding:.8rem;border-bottom:1px solid var(--line)}.mobile-table-cards thead{display:none}.mobile-table-cards td{padding:.15rem 0;border:0;min-width:0;overflow-wrap:anywhere}.mobile-table-cards td::before{content:attr(data-label);display:block;margin-bottom:.15rem;color:var(--mute);font-size:.74rem;font-weight:650}.mobile-table-cards td:first-child{grid-column:1/-1}.mobile-table-cards td:last-child{align-self:end}}
+        @media(max-width:480px){.card{padding:1rem;border-radius:10px}.grid{grid-template-columns:1fr}.grid-form{grid-template-columns:1fr}.mobile-table-cards tbody tr{grid-template-columns:1fr}.mobile-table-cards td:first-child,.mobile-table-cards td:last-child{grid-column:auto}.mobile-table-cards td:last-child{padding-top:.35rem}.btn{min-height:44px}.btn.sm{min-height:40px}}
+        @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+        @media print { header.top,.noprint{display:none!important}body{background:#fff;color:#111}.card{box-shadow:none;border-color:#bbb;break-inside:avoid}.card::before{display:none}a{color:#111;text-decoration:none} }
     </style>
 </head>
 <body>
 <header class="top">
     <strong>CICS Admissions Portal</strong>
-    <nav>
+    <nav aria-label="Main navigation">
         @auth
             @if (auth()->user()->isAdmin())
-                <a href="{{ route('admin.dashboard') }}" @class(['active' => request()->routeIs('admin.dashboard')])>Dashboard</a>
-                <a href="{{ route('admin.applications.index') }}" @class(['active' => request()->routeIs('admin.applications.*')])>Applications</a>
-                <a href="{{ route('admin.announcements.index') }}" @class(['active' => request()->routeIs('admin.announcements.*')])>Announcements</a>
+                <a href="{{ route('admin.dashboard') }}" @class(['active' => request()->routeIs('admin.dashboard')]) @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif>Dashboard</a>
+                <a href="{{ route('admin.applications.index') }}" @class(['active' => request()->routeIs('admin.applications.*')]) @if(request()->routeIs('admin.applications.*')) aria-current="page" @endif>Applications</a>
+                <a href="{{ route('admin.announcements.index') }}" @class(['active' => request()->routeIs('admin.announcements.*')]) @if(request()->routeIs('admin.announcements.*')) aria-current="page" @endif>Announcements</a>
             @else
-                <a href="{{ route('student.dashboard') }}" @class(['active' => request()->routeIs('student.dashboard')])>Dashboard</a>
-                <a href="{{ route('student.profile') }}" @class(['active' => request()->routeIs('student.profile')])>Personal Information</a>
-                <a href="{{ route('student.status') }}" @class(['active' => request()->routeIs('student.status')])>Status</a>
-                <a href="{{ route('student.checklist') }}" @class(['active' => request()->routeIs('student.checklist')])>Check List</a>
-                <a href="{{ route('student.announcements') }}" @class(['active' => request()->routeIs('student.announcements')])>Announcements</a>
-                <a href="{{ route('student.about') }}" @class(['active' => request()->routeIs('student.about')])>About CICS</a>
+                <a href="{{ route('student.dashboard') }}" @class(['active' => request()->routeIs('student.dashboard')]) @if(request()->routeIs('student.dashboard')) aria-current="page" @endif>Dashboard</a>
+                <a href="{{ route('student.profile') }}" @class(['active' => request()->routeIs('student.profile')]) @if(request()->routeIs('student.profile')) aria-current="page" @endif>Personal Information</a>
+                <a href="{{ route('student.status') }}" @class(['active' => request()->routeIs('student.status')]) @if(request()->routeIs('student.status')) aria-current="page" @endif>Status</a>
+                <a href="{{ route('student.checklist') }}" @class(['active' => request()->routeIs('student.checklist')]) @if(request()->routeIs('student.checklist')) aria-current="page" @endif>Check List</a>
+                <a href="{{ route('student.announcements') }}" @class(['active' => request()->routeIs('student.announcements')]) @if(request()->routeIs('student.announcements')) aria-current="page" @endif>Announcements</a>
+                <a href="{{ route('student.about') }}" @class(['active' => request()->routeIs('student.about')]) @if(request()->routeIs('student.about')) aria-current="page" @endif>About CICS</a>
             @endif
             <form method="POST" action="{{ route('logout') }}">@csrf <button>Logout</button></form>
         @endauth

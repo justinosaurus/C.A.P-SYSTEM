@@ -21,6 +21,15 @@ class ApplicationController extends Controller
     {
         $applications = Application::with(['user.profile', 'examAppointment', 'interviewAppointment'])
             ->when($request->stage, fn ($q, $v) => $q->where('stage', $v))
+            ->when($request->queue, function ($q, $queue) {
+                match ($queue) {
+                    'requirements' => $q->whereIn('stage', ['requirements_submitted', 'requirements_in_review']),
+                    'results' => $q->where('stage', 'exam_scheduled')->whereNotNull('exam_result'),
+                    'fees' => $q->where('stage', 'accepted_for_clearance'),
+                    'prism' => $q->whereIn('stage', ['eligible_for_official_enrollment', 'prism_pending']),
+                    default => null,
+                };
+            })
             ->when($request->q, fn ($q, $v) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$v}%")->orWhere('email', 'like', "%{$v}%")))
             ->when($request->exam_date, fn ($q, $v) => $q->whereHas('examAppointment', fn ($a) => $a->whereDate('appointment_date', $v)))
             ->when($request->interview_date, fn ($q, $v) => $q->whereHas('interviewAppointment', fn ($a) => $a->whereDate('appointment_date', $v)))

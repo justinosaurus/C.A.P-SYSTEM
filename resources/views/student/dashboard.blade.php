@@ -2,7 +2,7 @@
 @section('title', 'Dashboard')
 @section('content')
 @php
-    $steps = ['Eligibility confirmed','Requirements approved','CICS exam passed','Interview approved','Fee clearance complete','Eligible for PRISM','Officially enrolled'];
+    $steps = ['Eligibility confirmed','Requirements approved','CICS exam passed','Interview approved','Fee clearance complete','Eligible for enrollment','Officially enrolled'];
     $rank = $application->rank;
     $done = [
         $rank >= 2,
@@ -14,31 +14,32 @@
         $application->stage === 'officially_enrolled',
     ];
     $failedAt = match ($application->stage) { 'exam_failed' => 3, 'not_approved' => 4, 'closed_rejected' => 1, 'closed_ineligible' => 1, 'closed_failed' => 3, default => null };
+    $currentStep = $failedAt ? null : collect($done)->search(false);
 @endphp
 
 <div class="card">
-    <h2>Welcome, {{ $user->name }}</h2>
-    <p>{{ $profile->student_status }} · {{ $profile->course_applied }}</p>
+    <p class="muted" style="margin:0">Welcome, {{ $user->name }} · {{ $profile->student_status }} · {{ $profile->course_applied }}</p>
+    <h1 style="font-size:1.55rem;margin:.35rem 0">Application status</h1>
     <p><span class="badge @if($application->isTerminal() && $application->stage !== 'officially_enrolled') bad @elseif(in_array($application->stage,['officially_enrolled','eligible_for_official_enrollment','prism_pending','exam_passed','requirements_approved'])) ok @endif">{{ $application->stage_label }}</span></p>
 
     @switch($application->stage)
         @case('eligibility_pending')
-            <div class="alert">Your CAT eligibility is pending college confirmation. You will be able to submit requirements after confirmation.</div> @break
+            <div class="alert">Next step: college staff will confirm your CAT eligibility. You can submit requirements after confirmation.</div> @break
         @case('eligible')
         @case('requirements_returned')
             <a class="btn" href="{{ route('student.requirements.create') }}">{{ $application->stage === 'requirements_returned' ? 'Fix & resubmit requirements' : 'Upload requirements' }}</a> @break
         @case('requirements_submitted')
         @case('requirements_in_review')
-            <div class="alert">Your requirements are being manually reviewed by college staff.</div> @break
+            <div class="alert">Next step: college staff are reviewing your submitted requirements. We’ll update this page when the review is complete.</div> @break
         @case('requirements_approved')
             <a class="btn" href="{{ route('student.appointments.create','exam') }}">Schedule CICS Evaluation Exam</a> @break
         @case('exam_passed')
             <a class="btn ok" href="{{ route('student.appointments.create','interview') }}">Schedule Interview &amp; Requirements</a> @break
         @case('accepted_for_clearance')
-            <div class="alert">Complete Department Fee and Insurance Fee clearance to become eligible for official PRISM enrollment.</div> @break
+            <div class="alert">Next step: submit proof for the Department Fee and Insurance Fee. Staff must verify both before PRISM handoff.</div> @break
         @case('eligible_for_official_enrollment')
         @case('prism_pending')
-            <div class="alert ok">You are eligible for official PRISM enrollment. College staff will record PRISM encoding.</div> @break
+            <div class="alert ok">You are eligible for enrollment. College staff will record the official PRISM handoff.</div> @break
         @case('officially_enrolled')
             <div class="alert ok">Officially enrolled in PRISM. Reference: {{ $application->prism_reference_no }}</div> @break
         @case('exam_failed')
@@ -53,8 +54,8 @@
         <h3>Progress</h3>
         <ul class="tracker">
             @foreach ($steps as $i => $label)
-                @php $isDone = $done[$i]; $isFailed = $failedAt === ($i + 1); $cls = $isFailed ? 'failed' : ($isDone ? 'done' : ''); @endphp
-                <li class="{{ $cls }}"><span class="dot">{{ $isFailed ? '✕' : ($isDone ? '✓' : $i + 1) }}</span>{{ $label }}</li>
+                @php $isDone = $done[$i]; $isFailed = $failedAt === ($i + 1); $isCurrent = $currentStep === $i; $cls = $isFailed ? 'failed' : ($isDone ? 'done' : ($isCurrent ? 'current' : '')); @endphp
+                <li class="{{ $cls }}"><span class="dot" aria-hidden="true">{{ $isFailed ? '!' : ($isDone ? '✓' : $i + 1) }}</span>{{ $label }} <span class="sr-only">{{ $isFailed ? 'Stopped at this stage' : ($isDone ? 'Completed' : ($isCurrent ? 'Current stage' : 'Upcoming')) }}</span></li>
             @endforeach
         </ul>
     </div>

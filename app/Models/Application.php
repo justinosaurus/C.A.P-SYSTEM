@@ -26,7 +26,7 @@ class Application extends Model
         'interview_scheduled'              => 'Interview scheduled - awaiting evaluation',
         'accepted_for_clearance'           => 'Accepted - complete payment clearance',
         'not_approved'                     => 'Not approved',
-        'eligible_for_official_enrollment' => 'Eligible for official enrollment - PRISM handoff pending',
+        'eligible_for_official_enrollment' => 'Eligible for enrollment - college handoff pending',
         'prism_pending'                    => 'PRISM encoding in progress',
         'officially_enrolled'              => 'Officially enrolled in PRISM',
         'closed_rejected'                  => 'Closed - rejected',

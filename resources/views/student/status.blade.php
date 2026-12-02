@@ -1,9 +1,43 @@
 @extends('layouts.app')
 @section('title', 'Status')
 @section('content')
+@php
+    $steps = ['Eligibility confirmed','Requirements approved','CICS exam passed','Interview approved','Fee clearance complete','Eligible for enrollment','Officially enrolled'];
+    $rank = $application->rank;
+    $done = [
+        $rank >= 2,
+        $rank >= 4,
+        in_array($application->stage, ['exam_passed','interview_scheduled','accepted_for_clearance','eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
+        in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
+        $application->hasAllRequiredFeeClearances(),
+        in_array($application->stage, ['eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
+        $application->stage === 'officially_enrolled',
+    ];
+    $failedAt = match ($application->stage) { 'exam_failed','closed_failed' => 3, 'not_approved' => 4, 'closed_rejected','closed_ineligible' => 1, default => null };
+    $currentStep = $failedAt ? null : collect($done)->search(false);
+@endphp
 <div class="card">
     <h2>My Application Status</h2>
     <p><span class="badge">{{ $application->stage_label }}</span></p>
+    <h3>Application progress</h3>
+    <ol class="progress-timeline" aria-label="Application progress from eligibility to official enrollment">
+        @foreach ($steps as $i => $label)
+            @php
+                $isDone = $done[$i];
+                $isStopped = $failedAt === ($i + 1);
+                $isCurrent = $currentStep === $i;
+                $state = $isStopped ? 'stopped' : ($isDone ? 'complete' : ($isCurrent ? 'current' : 'upcoming'));
+                $stateLabel = ['complete' => 'Completed', 'current' => 'Current step', 'upcoming' => 'Upcoming', 'stopped' => 'Stopped here'][$state];
+            @endphp
+            <li class="progress-timeline-item is-{{ $state }}">
+                <span class="progress-marker" aria-hidden="true">{{ $isStopped ? '!' : ($isDone ? '✓' : $i + 1) }}</span>
+                <div class="progress-copy">
+                    <strong>{{ $label }}</strong>
+                    <span class="progress-state">{{ $stateLabel }}</span>
+                </div>
+            </li>
+        @endforeach
+    </ol>
 </div>
 
 <div class="card">
@@ -71,10 +105,10 @@
         <p>PRISM reference: <strong>{{ $application->prism_reference_no }}</strong></p>
         <p class="muted">Encoded at {{ $application->prism_encoded_at?->format('F j, Y g:i A') }}</p>
     @elseif (in_array($application->stage, ['eligible_for_official_enrollment','prism_pending'], true))
-        <p><span class="badge ok">ELIGIBLE FOR OFFICIAL ENROLLMENT</span></p>
+        <p><span class="badge ok">ELIGIBLE FOR ENROLLMENT</span></p>
         <p class="muted">College staff will record the manual PRISM encoding.</p>
     @else
-        <p class="muted">Not yet eligible for official PRISM enrollment.</p>
+        <p class="muted">Not yet eligible for enrollment.</p>
     @endif
 </div>
 @endsection

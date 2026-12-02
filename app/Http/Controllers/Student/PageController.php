@@ -26,7 +26,7 @@ class PageController extends Controller
             ['CICS evaluation exam passed', in_array($application->stage, ['exam_passed', 'interview_scheduled', 'accepted_for_clearance', 'eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)],
             ['Interview/final evaluation approved', in_array($application->stage, ['accepted_for_clearance', 'eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)],
             ['Department Fee and Insurance Fee cleared', $application->hasAllRequiredFeeClearances()],
-            ['Eligible for official PRISM enrollment', in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)],
+            ['Eligible for enrollment', in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)],
             ['Officially enrolled in PRISM', $application->stage === 'officially_enrolled'],
         ];
 
