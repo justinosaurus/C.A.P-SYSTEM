@@ -156,13 +156,11 @@
         .stat-card .stat-value { margin:.2rem 0 0; font-size:1.8rem; line-height:1.1 }
         .stat-card .stat-label { color:var(--mute); font-size:.88rem }
 
-<<<<<<< HEAD
         @media (max-width:560px) {
             .auth-step-progress li { font-size:.68rem }
             .registration-card { padding:1rem }
         }
-        @media print { header.top, .noprint { display:none } body { background:#fff } .card { box-shadow:none } }
-=======
+
         /* ---------- Motion ---------- */
         @keyframes blink { 50% { opacity:0 } }
         @keyframes rise { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
@@ -183,7 +181,6 @@
             .card { box-shadow:none; animation:none }
             .card::before { display:none }
         }
->>>>>>> ebcde81 (Improve UI)
     </style>
 </head>
 <body>
