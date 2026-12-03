@@ -133,7 +133,7 @@ class ApplicationController extends Controller
         $app->user->notify(new StatusUpdated(
             $approved ? 'You have been accepted for clearance' : 'Your application status',
             $approved
-                ? 'You passed the interview/final evaluation. Please complete Department Fee and Insurance Fee clearance before PRISM enrollment.'
+                ? 'You passed the interview/final evaluation. Please complete Department Fee and Insurance Fee clearance before enrollment.'
                 : 'Your application was not approved after the interview/final evaluation. Please contact the CICS office for details.'
         ));
 
@@ -144,11 +144,12 @@ class ApplicationController extends Controller
     {
         abort_unless(auth()->user()->canReviewRequirements(), 403);
         $data = $request->validate([
-            'status' => ['required', Rule::in(['verified_paid', 'unpaid', 'pending_verification'])],
+            'status' => ['required', Rule::in(['verified_paid', 'unpaid'])],
+            'reference_no' => ['nullable', 'string', 'max:100'],
             'notes' => [Rule::requiredIf(fn () => $request->input('status') === 'verified_paid'), 'nullable', 'string', 'max:1000'],
         ]);
-        $this->workflow->verifyFee($application, $feeClearance, auth()->user(), $data['status'], $data['notes'] ?? null);
-        return back()->with('success', 'Fee clearance updated.');
+        $this->workflow->verifyFee($application, $feeClearance, auth()->user(), $data['status'], $data['notes'] ?? null, $data['reference_no'] ?? null);
+        return back()->with('success', 'In-person payment status recorded.');
     }
 
     public function waiveFee(Request $request, Application $application, FeeClearance $feeClearance)
@@ -177,8 +178,8 @@ class ApplicationController extends Controller
         ]);
         $app = $this->workflow->markOfficiallyEnrolled($application, auth()->user(), $data['prism_reference_no'], $data['prism_notes'] ?? null);
         $app->user->notify(new StatusUpdated(
-            'Officially enrolled in PRISM',
-            'Your college pre-enrollment evaluation is complete and PRISM encoding has been recorded. Reference: ' . $data['prism_reference_no']
+            'Enrollment recorded',
+            'Your college pre-enrollment evaluation is complete and your enrollment has been recorded. Reference: ' . $data['prism_reference_no']
         ));
 
         return back()->with('success', 'Enrollment recorded. Applicant is marked as enrolled.');

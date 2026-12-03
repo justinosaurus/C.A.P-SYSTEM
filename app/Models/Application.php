@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Application extends Model
 {
     public const STAGES = [
-        'eligibility_pending'              => 'Eligibility pending - CAT pass confirmation required',
+        'eligibility_pending'              => 'Eligibility pending - CAT evidence upload and review required',
         'eligible'                         => 'Eligible - submit college requirements',
         'requirements_submitted'           => 'Requirements submitted - awaiting staff review',
         'requirements_in_review'           => 'Requirements in review',
@@ -26,9 +26,9 @@ class Application extends Model
         'interview_scheduled'              => 'Interview scheduled - awaiting evaluation',
         'accepted_for_clearance'           => 'Accepted - complete payment clearance',
         'not_approved'                     => 'Not approved',
-        'eligible_for_official_enrollment' => 'Eligible for enrollment - college handoff pending',
-        'prism_pending'                    => 'PRISM encoding in progress',
-        'officially_enrolled'              => 'Officially enrolled in PRISM',
+        'eligible_for_official_enrollment' => 'Ready for enrollment - staff processing pending',
+        'prism_pending'                    => 'Enrollment in progress',
+        'officially_enrolled'              => 'Officially enrolled',
         'closed_rejected'                  => 'Closed - rejected',
         'closed_ineligible'                => 'Closed - ineligible',
         'closed_failed'                    => 'Closed - failed evaluation',
@@ -40,8 +40,9 @@ class Application extends Model
         'Eligibility' => ['eligibility_pending', 'eligible'],
         'Requirements' => ['requirements_submitted', 'requirements_in_review', 'requirements_returned', 'requirements_approved'],
         'CICS Exam' => ['exam_scheduled', 'exam_passed', 'exam_failed'],
-        'Interview' => ['interview_scheduled', 'accepted_for_clearance', 'not_approved'],
-        'Fee Clearance & PRISM' => ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'],
+        'Interview' => ['interview_scheduled', 'not_approved'],
+        'Fee Clearance' => ['accepted_for_clearance'],
+        'Enrollment' => ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'],
         'Closed' => ['closed_rejected', 'closed_ineligible', 'closed_failed', 'closed_withdrawn', 'closed_expired'],
     ];
 

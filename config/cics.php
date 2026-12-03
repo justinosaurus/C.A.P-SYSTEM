@@ -15,19 +15,19 @@ return [
 
     'requirements' => [
         'Freshman' => [
-            'Admission Test Result', 'Form 138 / Report Card', 'Certificate of Good Moral Character',
+            'Form 138 / Report Card', 'Certificate of Good Moral Character',
             'PSA Birth Certificate', '2x2 ID Pictures',
         ],
         'Transferee' => [
-            'Admission Test Result', 'Transcript of Records', 'Honorable Dismissal',
+            'Transcript of Records', 'Honorable Dismissal',
             'Certificate of Good Moral Character', 'PSA Birth Certificate', '2x2 ID Pictures',
         ],
         'Shifter' => [
-            'Admission Test Result', 'Approved Shifting Form', 'Copy of Grades',
+            'Approved Shifting Form', 'Copy of Grades',
             'Certificate of Good Moral Character', '2x2 ID Pictures',
         ],
         'Irregular' => [
-            'Admission Test Result', 'Copy of Grades', 'Study Load / Advising Form',
+            'Copy of Grades', 'Study Load / Advising Form',
             'Certificate of Good Moral Character', '2x2 ID Pictures',
         ],
     ],

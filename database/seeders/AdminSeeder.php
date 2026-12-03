@@ -11,7 +11,7 @@ class AdminSeeder extends Seeder
     {
         User::updateOrCreate(
             ['email' => 'admin@cics.test'],
-            ['name' => 'CICS Admin', 'password' => 'ChangeMe123!', 'role' => 'admin']
+            ['name' => 'CICS Admin', 'password' => 'admin123', 'role' => 'admin']
         );
     }
 }

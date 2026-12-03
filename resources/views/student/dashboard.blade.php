@@ -2,7 +2,7 @@
 @section('title', 'Dashboard')
 @section('content')
 @php
-    $steps = ['CAT eligibility','Requirements','CICS exam','Interview','Fee clearance','PRISM handoff','Official enrollment'];
+    $steps = ['CAT eligibility','Requirements','CICS exam','Interview','Fee clearance','Enrollment','Officially enrolled'];
     $rank = $application->rank;
     $done = [
         $rank >= 2,
@@ -10,7 +10,7 @@
         in_array($application->stage, ['exam_passed','interview_scheduled','accepted_for_clearance','eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
         in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
         $application->hasAllRequiredFeeClearances(),
-        in_array($application->stage, ['eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
+        in_array($application->stage, ['prism_pending','officially_enrolled'], true),
         $application->stage === 'officially_enrolled',
     ];
     $failedAt = match ($application->stage) {
@@ -22,7 +22,7 @@
     $currentStep = $failedAt ? null : collect($done)->search(false);
 
     $nextAction = match ($application->stage) {
-        'eligibility_pending' => ['title' => 'We’re confirming your CAT eligibility', 'copy' => 'College staff will check your CAT pass. Once it is confirmed, you can submit your CICS requirements.', 'label' => null, 'url' => null, 'kind' => 'waiting'],
+        'eligibility_pending' => ['title' => $catEvidence ? 'Your CAT result is ready for review' : 'Upload your CAT pass result', 'copy' => $catEvidence ? 'College staff will review your uploaded CAT result before you can continue to the CICS requirements.' : 'Upload your CAT pass result first. College staff will review it before you can continue to the CICS requirements.', 'label' => $catEvidence ? 'View or replace CAT result' : 'Upload CAT result', 'url' => route('student.cat-evidence.create'), 'kind' => 'action'],
         'eligible' => ['title' => 'Upload your CICS requirements', 'copy' => 'Add the required files below. They stay pending until you submit them for staff review.', 'label' => 'Open requirements', 'url' => route('student.requirements.create'), 'kind' => 'action'],
         'requirements_returned' => ['title' => 'Update your returned requirements', 'copy' => 'Review the staff notes, replace the requested files, and submit the set again for review.', 'label' => 'Review and resubmit', 'url' => route('student.requirements.create'), 'kind' => 'action'],
         'requirements_submitted', 'requirements_in_review' => ['title' => 'Your requirements are being reviewed', 'copy' => 'Your files are with college staff. You can check each document and any staff notes on the requirements page.', 'label' => 'View requirements', 'url' => route('student.requirements.create'), 'kind' => 'waiting'],
@@ -30,10 +30,10 @@
         'exam_scheduled' => ['title' => 'Prepare for your CICS evaluation exam', 'copy' => 'Your appointment is set. Bring the details shown below and check back here after your result is released.', 'label' => null, 'url' => null, 'kind' => 'waiting'],
         'exam_passed' => ['title' => 'Schedule your interview', 'copy' => 'You passed the CICS evaluation exam. Book an interview to continue your application.', 'label' => 'Schedule interview', 'url' => route('student.appointments.create', 'interview'), 'kind' => 'action'],
         'interview_scheduled' => ['title' => 'Attend your interview', 'copy' => 'Your interview is scheduled. After it is completed, college staff will record the final evaluation.', 'label' => null, 'url' => null, 'kind' => 'waiting'],
-        'accepted_for_clearance' => ['title' => 'Complete your fee clearance', 'copy' => 'Submit payment details or proof for the Department Fee and Insurance Fee. Staff must verify each fee before the PRISM handoff.', 'label' => 'View fee clearance', 'url' => route('student.status'), 'kind' => 'action'],
-        'eligible_for_official_enrollment' => ['title' => 'Your application is ready for PRISM handoff', 'copy' => 'All college requirements are complete. Authorized college staff will record your official enrollment in PRISM.', 'label' => 'View enrollment status', 'url' => route('student.status'), 'kind' => 'waiting'],
-        'prism_pending' => ['title' => 'Your PRISM enrollment is being recorded', 'copy' => 'College staff have started the official handoff. Your enrollment is complete once the PRISM reference appears here.', 'label' => 'View enrollment status', 'url' => route('student.status'), 'kind' => 'waiting'],
-        'officially_enrolled' => ['title' => 'You’re officially enrolled', 'copy' => 'Your enrollment has been recorded in PRISM. Keep your reference number for your records.', 'label' => 'View enrollment details', 'url' => route('student.status'), 'kind' => 'complete'],
+        'accepted_for_clearance' => ['title' => 'Complete your fee clearance', 'copy' => 'Pay the Department Fee and Insurance Fee in person at CICS. Staff will record each payment before enrollment.', 'label' => 'View fee clearance', 'url' => route('student.status'), 'kind' => 'action'],
+        'eligible_for_official_enrollment' => ['title' => 'Your application is ready for enrollment', 'copy' => 'All college requirements are complete. Authorized college staff will begin recording your enrollment.', 'label' => 'View enrollment status', 'url' => route('student.status'), 'kind' => 'waiting'],
+        'prism_pending' => ['title' => 'Your enrollment is being recorded', 'copy' => 'College staff have started processing your enrollment. Your enrollment is complete once your enrollment reference appears here.', 'label' => 'View enrollment status', 'url' => route('student.status'), 'kind' => 'waiting'],
+        'officially_enrolled' => ['title' => 'You’re officially enrolled', 'copy' => 'Your enrollment has been recorded. Keep your reference number for your records.', 'label' => 'View enrollment details', 'url' => route('student.status'), 'kind' => 'complete'],
         'exam_failed', 'closed_failed' => ['title' => 'The evaluation process has ended', 'copy' => 'Your CICS evaluation exam result was unsuccessful. Check your status details or contact the CICS office if you need help.', 'label' => 'View status details', 'url' => route('student.status'), 'kind' => 'closed'],
         'not_approved', 'closed_rejected' => ['title' => 'Your application was not approved', 'copy' => 'Please review your status details and contact the CICS office if you have questions.', 'label' => 'View status details', 'url' => route('student.status'), 'kind' => 'closed'],
         'closed_ineligible' => ['title' => 'Your application is closed', 'copy' => 'The college could not confirm eligibility for this evaluation cycle. Contact the CICS office if you need more information.', 'label' => 'View status details', 'url' => route('student.status'), 'kind' => 'closed'],
@@ -111,12 +111,12 @@
 
         @if($application->feeClearances->isNotEmpty())
             <section class="card fee-summary-card">
-                <div class="section-topline"><div><p class="eyebrow">Before PRISM enrollment</p><h2>Fee clearance</h2></div><a class="text-link" href="{{ route('student.status') }}">Details</a></div>
+                <div class="section-topline"><div><p class="eyebrow">Before enrollment</p><h2>Fee clearance</h2></div><a class="text-link" href="{{ route('student.status') }}">Details</a></div>
                 @foreach($application->feeClearances as $fee)
-                    <div class="fee-summary-row"><strong>{{ $fee->label }}</strong><span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ str_replace('_', ' ', $fee->status) }}</span></div>
+                    <div class="fee-summary-row"><strong>{{ $fee->label }}</strong><span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ $fee->status === 'verified_paid' ? 'Paid in person' : str_replace('_', ' ', $fee->status) }}</span></div>
                 @endforeach
                 @if(!$application->hasAllRequiredFeeClearances() && in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending'], true))
-                    <a class="btn ghost sm" href="{{ route('student.status') }}" style="margin-top:.7rem">Submit or review proof</a>
+                    <p class="muted">Pay in person at CICS; staff will update your clearance after receiving payment.</p>
                 @endif
             </section>
         @endif

@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Models\FeeClearance;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class ApplicationWorkflow
@@ -68,6 +69,11 @@ class ApplicationWorkflow
         if (! in_array($application->stage, ['eligibility_pending', 'eligible'], true)) {
             throw WorkflowException::invalidTransition($application->stage, 'eligible', 'Eligibility can only be confirmed from eligibility_pending.');
         }
+        $catEvidence = $application->documents()->where('requirement_key', 'cat_pass_evidence')->latest('id')->first();
+        if (! $catEvidence || ! Storage::disk('local')->exists($catEvidence->path)) {
+            throw ValidationException::withMessages(['cat_evidence' => 'The applicant must upload CAT pass evidence before eligibility can be reviewed.']);
+        }
+
         $reference = trim((string) ($data['cat_reference_no'] ?? $application->cat_reference_no));
         if ($reference === '') {
             throw ValidationException::withMessages(['cat_reference_no' => 'A CAT pass reference or evidence identifier is required.']);
@@ -99,6 +105,7 @@ class ApplicationWorkflow
                 throw ValidationException::withMessages(['documents' => 'Missing required documents: ' . implode(', ', $missing)]);
             }
             $latestDocumentIds = $application->documents()
+                ->whereIn('label', $this->requiredDocumentLabels($application))
                 ->selectRaw('MAX(id)')
                 ->groupBy('label');
             $application->documents()->whereIn('id', $latestDocumentIds)
@@ -117,7 +124,7 @@ class ApplicationWorkflow
         if ($application->stage !== 'requirements_submitted') {
             throw WorkflowException::invalidTransition($application->stage, 'requirements_in_review');
         }
-        $application->documents()->where('status', Document::STATUS_SUBMITTED)->update(['status' => Document::STATUS_PENDING_REVIEW]);
+        $application->documents()->whereIn('label', $this->requiredDocumentLabels($application))->where('status', Document::STATUS_SUBMITTED)->update(['status' => Document::STATUS_PENDING_REVIEW]);
         return $this->transition($application, 'requirements_in_review', $actor, 'requirements_review_started');
     }
 
@@ -147,7 +154,7 @@ class ApplicationWorkflow
                 ->orderByDesc('id')
                 ->get()
                 ->unique('label')
-                ->filter(fn (Document $document) => in_array($document->status, $reviewableStatuses, true))
+                ->filter(fn (Document $document) => in_array($document->label, $this->requiredDocumentLabels($application), true) && in_array($document->status, $reviewableStatuses, true))
                 ->pluck('id')
                 ->map(fn ($id) => (string) $id)
                 ->all();
@@ -323,64 +330,26 @@ class ApplicationWorkflow
         }
     }
 
-    public function submitFeeProof(Application $application, FeeClearance $fee, User $actor, array $data): FeeClearance
-    {
-        return DB::transaction(function () use ($application, $fee, $actor, $data) {
-            $application = Application::query()->lockForUpdate()->findOrFail($application->id);
-            $fee = FeeClearance::query()->lockForUpdate()->findOrFail($fee->id);
-            if ($application->user_id !== $actor->id) {
-                abort(403);
-            }
-            if ($fee->application_id !== $application->id) {
-                abort(404);
-            }
-            if (! in_array($application->stage, ['accepted_for_clearance', 'eligible_for_official_enrollment', 'prism_pending'], true)) {
-                throw WorkflowException::invalidTransition($application->stage, $application->stage, 'Fee proof can only be submitted during clearance/handoff stages.');
-            }
-            if ($fee->isCleared()) {
-                throw ValidationException::withMessages(['fee' => 'This fee is already cleared. Contact admissions if the clearance needs correction.']);
-            }
-
-            $old = $fee->only(['status', 'reference_no', 'proof_path']);
-            $fee->update([
-                'status' => 'pending_verification',
-                'payment_method' => $data['payment_method'] ?? $fee->payment_method,
-                'reference_no' => $data['reference_no'] ?? $fee->reference_no,
-                'proof_document_id' => $data['proof_document_id'] ?? $fee->proof_document_id,
-                'proof_path' => $data['proof_path'] ?? $fee->proof_path,
-                'proof_original_name' => $data['proof_original_name'] ?? $fee->proof_original_name,
-                'submitted_by' => $actor->id,
-                'submitted_at' => now(),
-                'notes' => $data['notes'] ?? $fee->notes,
-                'verified_by' => null,
-                'verified_at' => null,
-                'waived_by' => null,
-                'waived_at' => null,
-                'waiver_reason' => null,
-            ]);
-            $this->log($application, $actor, 'fee_proof_submitted', $application->stage, $application->stage, FeeClearance::class, $fee->id, $old, $fee->only(['status', 'reference_no', 'proof_path']));
-            return $fee->fresh();
-        });
-    }
-
-    public function verifyFee(Application $application, FeeClearance $fee, User $actor, string $status, ?string $note = null): FeeClearance
+    public function verifyFee(Application $application, FeeClearance $fee, User $actor, string $status, ?string $note = null, ?string $referenceNo = null): FeeClearance
     {
         $this->assertActorCan($actor, 'canReviewRequirements');
-        if (! in_array($status, ['verified_paid', 'unpaid', 'pending_verification'], true)) {
+        if (! in_array($status, ['verified_paid', 'unpaid'], true)) {
             throw ValidationException::withMessages(['status' => 'Invalid fee verification status.']);
         }
         if ($status === 'verified_paid' && blank($note)) {
-            throw ValidationException::withMessages(['notes' => 'Record how the payment was confirmed (for example, cashier confirmation or receipt reference).']);
+            throw ValidationException::withMessages(['notes' => 'Record who received the in-person payment or a receipt reference.']);
         }
-        return DB::transaction(function () use ($application, $fee, $actor, $status, $note) {
+        return DB::transaction(function () use ($application, $fee, $actor, $status, $note, $referenceNo) {
             $application = Application::query()->lockForUpdate()->findOrFail($application->id);
             $fee = FeeClearance::query()->lockForUpdate()->findOrFail($fee->id);
             if ($fee->application_id !== $application->id) {
                 abort(404);
             }
-            $old = $fee->only(['status', 'verified_by', 'verified_at', 'waived_by', 'waived_at', 'waiver_reason', 'notes']);
+            $old = $fee->only(['status', 'payment_method', 'reference_no', 'verified_by', 'verified_at', 'waived_by', 'waived_at', 'waiver_reason', 'notes']);
             $fee->update([
                 'status' => $status,
+                'payment_method' => $status === 'verified_paid' ? 'in_person' : null,
+                'reference_no' => $status === 'verified_paid' ? ($referenceNo ?: $fee->reference_no) : null,
                 'verified_by' => $status === 'verified_paid' ? $actor->id : null,
                 'verified_at' => $status === 'verified_paid' ? now() : null,
                 'waived_by' => null,
@@ -388,7 +357,7 @@ class ApplicationWorkflow
                 'waiver_reason' => null,
                 'notes' => $note ?? $fee->notes,
             ]);
-            $this->log($application, $actor, 'fee_verified', $application->stage, $application->stage, FeeClearance::class, $fee->id, $old, $fee->only(['status', 'verified_by', 'verified_at', 'waived_by', 'waived_at', 'waiver_reason', 'notes']), $note);
+            $this->log($application, $actor, 'fee_verified', $application->stage, $application->stage, FeeClearance::class, $fee->id, $old, $fee->only(['status', 'payment_method', 'reference_no', 'verified_by', 'verified_at', 'waived_by', 'waived_at', 'waiver_reason', 'notes']), $note);
             $this->refreshEligibilityForOfficialEnrollment($application->fresh(), $actor);
             return $fee->fresh();
         });

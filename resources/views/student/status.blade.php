@@ -2,7 +2,7 @@
 @section('title', 'Status')
 @section('content')
 @php
-    $steps = ['Eligibility confirmed','Requirements approved','CICS exam passed','Interview approved','Fee clearance complete','Eligible for enrollment','Officially enrolled'];
+    $steps = ['Eligibility confirmed','Requirements approved','CICS exam passed','Interview approved','Fee clearance complete','Enrollment','Officially enrolled'];
     $rank = $application->rank;
     $done = [
         $rank >= 2,
@@ -10,7 +10,7 @@
         in_array($application->stage, ['exam_passed','interview_scheduled','accepted_for_clearance','eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
         in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
         $application->hasAllRequiredFeeClearances(),
-        in_array($application->stage, ['eligible_for_official_enrollment','prism_pending','officially_enrolled'], true),
+        in_array($application->stage, ['prism_pending','officially_enrolled'], true),
         $application->stage === 'officially_enrolled',
     ];
     $failedAt = match ($application->stage) { 'exam_failed','closed_failed' => 3, 'not_approved' => 4, 'closed_rejected','closed_ineligible' => 1, default => null };
@@ -73,26 +73,17 @@
 </div>
 
 <div class="card">
-    <h3>Pre-PRISM Fee Clearance</h3>
+    <h3>Fee Clearance</h3>
     @if ($application->feeClearances->isEmpty())
         <p class="muted">Fee clearance records will appear after interview acceptance.</p>
     @else
         @foreach ($application->feeClearances as $fee)
             <div class="{{ !$fee->isCleared() && in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending'], true) ? 'fee-clearance-attention' : '' }}" style="border-top:1px solid #eee;padding:.75rem 0">
-                <p><strong>{{ $fee->label }}</strong> — <span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ $fee->status }}</span></p>
+                <p><strong>{{ $fee->label }}</strong> — <span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ $fee->status === 'verified_paid' ? 'Paid in person' : str_replace('_', ' ', $fee->status) }}</span></p>
                 @if($fee->reference_no)<p class="muted">Reference: {{ $fee->reference_no }}</p>@endif
-                @if($fee->proof_path)<p><a href="{{ route('student.fee-proofs.show', $fee) }}">View submitted proof</a></p>@endif
                 @if($fee->student_visible_note ?? false)<p class="muted">{{ $fee->student_visible_note }}</p>@endif
                 @if(!$fee->isCleared() && in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending'], true))
-                    <form method="POST" action="{{ route('student.fee-clearances.proof', $fee) }}" enctype="multipart/form-data">
-                        @csrf
-                        <div class="row">
-                            <input type="text" name="payment_method" placeholder="Payment method" value="{{ old('payment_method', $fee->payment_method) }}">
-                            <input type="text" name="reference_no" placeholder="Receipt/reference no." value="{{ old('reference_no', $fee->reference_no) }}">
-                            <input type="file" name="proof" accept=".pdf,.jpg,.jpeg,.png">
-                            <button class="btn sm">Submit proof</button>
-                        </div>
-                    </form>
+                    <p class="muted">Pay in person at the CICS office. Staff will record your payment and update this status.</p>
                 @endif
             </div>
         @endforeach
@@ -100,14 +91,14 @@
 </div>
 
 <div class="card">
-    <h3>PRISM Enrollment Handoff</h3>
+    <h3>Enrollment</h3>
     @if ($application->stage === 'officially_enrolled')
         <p><span class="badge ok">OFFICIALLY ENROLLED</span></p>
-        <p>PRISM reference: <strong>{{ $application->prism_reference_no }}</strong></p>
-        <p class="muted">Encoded at {{ $application->prism_encoded_at?->format('F j, Y g:i A') }}</p>
+        <p>Enrollment reference: <strong>{{ $application->prism_reference_no }}</strong></p>
+        <p class="muted">Recorded at {{ $application->prism_encoded_at?->format('F j, Y g:i A') }}</p>
     @elseif (in_array($application->stage, ['eligible_for_official_enrollment','prism_pending'], true))
-        <p><span class="badge ok">ELIGIBLE FOR ENROLLMENT</span></p>
-        <p class="muted">College staff will record the manual PRISM encoding.</p>
+        <p><span class="badge ok">READY FOR ENROLLMENT</span></p>
+        <p class="muted">College staff will record your enrollment.</p>
     @else
         <p class="muted">Not yet eligible for enrollment.</p>
     @endif

@@ -21,13 +21,13 @@ class PageController extends Controller
         $rank = $application->rank;
 
         $steps = [
-            ['CAT eligibility confirmed', $rank >= 2],
+            ['CAT pass evidence uploaded and eligibility confirmed', $rank >= 2],
             ['Requirements submitted and manually approved', $rank >= 4],
             ['CICS evaluation exam passed', in_array($application->stage, ['exam_passed', 'interview_scheduled', 'accepted_for_clearance', 'eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)],
             ['Interview/final evaluation approved', in_array($application->stage, ['accepted_for_clearance', 'eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)],
             ['Department Fee and Insurance Fee cleared', $application->hasAllRequiredFeeClearances()],
             ['Eligible for enrollment', in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)],
-            ['Officially enrolled in PRISM', $application->stage === 'officially_enrolled'],
+            ['Officially enrolled', $application->stage === 'officially_enrolled'],
         ];
 
         $labels = config('cics.requirements.' . $user->profile->student_status, []);

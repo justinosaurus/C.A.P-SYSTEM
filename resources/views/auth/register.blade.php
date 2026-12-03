@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Register')
 @section('content')
-<form method="POST" action="{{ route('register') }}" class="card registration-card" data-auth-wizard data-step-count="4" data-firebase-auth="register" data-verification-url="{{ route('verification.notice') }}">
+<form method="POST" action="{{ route('register') }}" class="card registration-card" data-auth-wizard data-step-count="4">
     @csrf
     <h2>Register a Student Account</h2>
     <p class="muted">Complete each section to create your CICS applicant account.</p>
@@ -61,7 +61,7 @@
 
     <section class="auth-step-panel" data-auth-step aria-labelledby="registration-account-heading" hidden>
         <h3 id="registration-account-heading">Account details</h3>
-        <p class="muted">Firebase will email you a verification link before you can sign in.</p>
+        <p class="muted">For this local presentation, your account is ready to sign in as soon as you create it.</p>
         <div class="grid-form">
             <div><label>Email</label><input type="email" name="email" maxlength="255" value="{{ old('email') }}" placeholder="you@example.com" autocomplete="email" required>@error('email')<div class="err">{{ $message }}</div>@enderror</div>
             <div><label>Password</label><input type="password" name="password" minlength="8" placeholder="Create a password (at least 8 characters)" autocomplete="new-password" required>@error('password')<div class="err">{{ $message }}</div>@enderror</div>
@@ -74,10 +74,7 @@
         <button class="btn" type="button" data-auth-step-next>Next</button>
         <button class="btn" type="submit" data-auth-step-submit hidden>Create account</button>
     </div>
-    <div class="err" role="status" aria-live="polite" data-auth-message></div>
     <p class="muted">Already have an account? <a href="{{ route('login') }}">Log in</a></p>
 </form>
-<script type="application/json" id="firebase-config">@json(config('services.firebase.web'))</script>
 <script defer src="{{ asset('js/auth-wizard.js') }}"></script>
-<script type="module" src="{{ asset('js/firebase-auth.js') }}?v={{ filemtime(public_path('js/firebase-auth.js')) }}"></script>
 @endsection

@@ -30,6 +30,8 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/personal-information', [Student\ProfileController::class, 'edit'])->name('profile');
     Route::put('/personal-information', [Student\ProfileController::class, 'update'])->name('profile.update');
     Route::get('/status', [Student\PageController::class, 'status'])->name('status');
+    Route::get('/cat-evidence', [Student\CatEvidenceController::class, 'create'])->name('cat-evidence.create');
+    Route::post('/cat-evidence', [Student\CatEvidenceController::class, 'store'])->name('cat-evidence.store');
     Route::get('/check-list', [Student\PageController::class, 'checklist'])->name('checklist');
     Route::get('/announcements', [Student\PageController::class, 'announcements'])->name('announcements');
     Route::get('/about-cics', [Student\PageController::class, 'about'])->name('about');
@@ -39,13 +41,13 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::post('/requirements', [Student\RequirementController::class, 'store'])->name('requirements.store');
     Route::post('/requirements/submit', [Student\RequirementController::class, 'submit'])->name('requirements.submit');
     Route::get('/documents/{document}', [Student\RequirementController::class, 'show'])->name('documents.show');
-    Route::get('/fee-proofs/{feeClearance}', [Student\FeeClearanceController::class, 'showProof'])->name('fee-proofs.show');
+
 
     Route::get('/appointments/{type}', [Student\AppointmentController::class, 'create'])->name('appointments.create');
     Route::post('/appointments/{type}', [Student\AppointmentController::class, 'store'])->name('appointments.store');
     Route::get('/appointment-slip/{appointment}', [Student\AppointmentController::class, 'slip'])->name('appointments.slip');
 
-    Route::post('/fee-clearances/{feeClearance}/proof', [Student\FeeClearanceController::class, 'submitProof'])->name('fee-clearances.proof');
+
 });
 
 Route::middleware(['auth', 'role:admin,admissions_staff,admissions_admin,prism_encoder,system_admin'])->prefix('admin')->name('admin.')->group(function () {

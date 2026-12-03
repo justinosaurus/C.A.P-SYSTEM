@@ -17,6 +17,9 @@ class RequirementController extends Controller
     public function create()
     {
         $application = auth()->user()->application()->with('documents')->firstOrFail();
+        if ($application->stage === 'eligibility_pending') {
+            return redirect()->route('student.cat-evidence.create');
+        }
         $status = auth()->user()->profile->student_status;
 
         return view('student.requirements', [

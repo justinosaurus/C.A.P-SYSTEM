@@ -30,7 +30,7 @@
             @php
                 $groupTotal = collect($stageKeys)->sum(fn ($key) => (int) ($counts[$key] ?? 0));
                 $isTerminalGroup = $group === 'Closed';
-                $displayGroup = $group === 'Fee Clearance & PRISM' ? 'Enrollment' : $group;
+                $displayGroup = $group;
             @endphp
             <section class="stage-group">
                 <div class="stage-group-head"><h4>{{ $displayGroup }}</h4><span class="stage-group-total">{{ $groupTotal }} {{ \Illuminate\Support\Str::plural('applicant', $groupTotal) }}</span></div>
