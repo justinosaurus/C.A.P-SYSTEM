@@ -168,6 +168,25 @@ Firebase is required for registration and login.
 
 For a public server, add that server's domain too.
 
+### Use the application through a VS Code Dev Tunnel
+
+1. Start the Laravel server from the project folder:
+
+   ```powershell
+   php artisan serve --host=0.0.0.0 --port=8000
+   ```
+
+2. In VS Code, forward port `8000` and open the HTTPS tunnel address shown for that port.
+3. In Firebase Console, add the tunnel's **hostname only** under **Authentication → Settings → Authorized domains**. For example, if the address is `https://example-8000.devtunnels.ms/login`, add `example-8000.devtunnels.ms` (no `https://`, port, or path).
+4. Keep `SESSION_DOMAIN` empty (or `null`) so the session cookie is scoped to the current tunnel hostname. Do not set it to `localhost`.
+5. If `.env` or Firebase settings changed, clear cached Laravel configuration:
+
+   ```powershell
+   php artisan config:clear
+   ```
+
+The app trusts the forwarded host and HTTPS headers from the tunnel, so links and Firebase email-verification return URLs use the address opened in the browser. Firebase requires each tunnel hostname to be authorized; a new hostname must be added when the tunnel address changes.
+
 ### Add the web app configuration
 
 1. In Firebase Project Settings, open **Your apps**.
@@ -345,7 +364,11 @@ php artisan key:generate
 
 ### Firebase says the domain is unauthorized
 
-Add `localhost` and `127.0.0.1` under Firebase Authentication authorized domains.
+Add the hostname you are using (`localhost`, `127.0.0.1`, or the Dev Tunnel hostname) under Firebase Authentication authorized domains. For a Dev Tunnel, enter only the hostname, without the scheme, port, or path.
+
+### The tunnel opens, but links send me back to localhost or HTTP
+
+Use the HTTPS tunnel address and make sure the Laravel server is still running on port `8000`. The app reads the forwarded host and protocol from the tunnel; clear cached configuration with `php artisan config:clear` after changing `.env`.
 
 ### Firebase cannot find the credentials
 

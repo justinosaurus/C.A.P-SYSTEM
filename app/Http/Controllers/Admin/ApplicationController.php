@@ -19,7 +19,10 @@ class ApplicationController extends Controller
 
     public function index(Request $request)
     {
+        $actor = auth()->user();
+        $encoderOnly = $actor->canEncodePrism() && ! $actor->canReviewRequirements() && ! $actor->canRecordEvaluation();
         $applications = Application::with(['user.profile', 'examAppointment', 'interviewAppointment'])
+            ->when($encoderOnly, fn ($q) => $q->whereIn('stage', ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled']))
             ->when($request->stage, fn ($q, $v) => $q->where('stage', $v))
             ->when($request->queue, function ($q, $queue) {
                 match ($queue) {
@@ -30,7 +33,12 @@ class ApplicationController extends Controller
                     default => null,
                 };
             })
-            ->when($request->q, fn ($q, $v) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$v}%")->orWhere('email', 'like', "%{$v}%")))
+            ->when($request->q, fn ($q, $v) => $q->whereHas('user', function ($u) use ($v, $encoderOnly) {
+                $u->where('name', 'like', "%{$v}%");
+                if (! $encoderOnly) {
+                    $u->orWhere('email', 'like', "%{$v}%");
+                }
+            }))
             ->when($request->exam_date, fn ($q, $v) => $q->whereHas('examAppointment', fn ($a) => $a->whereDate('appointment_date', $v)))
             ->when($request->interview_date, fn ($q, $v) => $q->whereHas('interviewAppointment', fn ($a) => $a->whereDate('appointment_date', $v)))
             ->latest()
@@ -42,8 +50,11 @@ class ApplicationController extends Controller
 
     public function show(Application $application)
     {
+        abort_unless(auth()->user()->canReviewRequirements() || auth()->user()->canRecordEvaluation() || auth()->user()->canEncodePrism(), 403);
         $application->load(['user.profile', 'documents.reviewer', 'examAppointment', 'interviewAppointment', 'feeClearances.proofDocument', 'statusLogs.actor']);
-        $this->workflow->ensureDefaultFeeClearances($application);
+        if (in_array($application->stage, ['accepted_for_clearance', 'eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true)) {
+            $this->workflow->ensureDefaultFeeClearances($application);
+        }
 
         return view('admin.applications.show', [
             'application' => $application->fresh(['user.profile', 'documents.reviewer', 'examAppointment', 'interviewAppointment', 'feeClearances.proofDocument', 'statusLogs.actor']),
@@ -54,7 +65,7 @@ class ApplicationController extends Controller
     {
         abort_unless(auth()->user()->canReviewRequirements(), 403);
         $data = $request->validate([
-            'cat_reference_no' => ['nullable', 'string', 'max:100'],
+            'cat_reference_no' => ['required', 'string', 'max:100'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
         $data['cat_verified_at'] = now();
@@ -90,12 +101,10 @@ class ApplicationController extends Controller
     public function releaseResults()
     {
         abort_unless(auth()->user()->canRecordEvaluation(), 403);
-        $count = $this->workflow->releaseExamResults(auth()->user());
+        $releasedIds = $this->workflow->releaseExamResults(auth()->user());
 
         Application::with('user')
-            ->whereIn('stage', ['exam_passed', 'exam_failed'])
-            ->whereNotNull('exam_result_released_at')
-            ->where('exam_result_released_at', '>=', now()->subMinute())
+            ->whereIn('id', $releasedIds)
             ->get()
             ->each(function (Application $app) {
                 $passed = $app->exam_result === 'passed';
@@ -107,7 +116,7 @@ class ApplicationController extends Controller
                 ));
             });
 
-        return back()->with('success', "Released {$count} exam result(s).");
+        return back()->with('success', 'Released ' . count($releasedIds) . ' exam result(s).');
     }
 
     public function interviewResult(Request $request, Application $application)
@@ -134,7 +143,7 @@ class ApplicationController extends Controller
         abort_unless(auth()->user()->canReviewRequirements(), 403);
         $data = $request->validate([
             'status' => ['required', Rule::in(['verified_paid', 'unpaid', 'pending_verification'])],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            'notes' => [Rule::requiredIf(fn () => $request->input('status') === 'verified_paid'), 'nullable', 'string', 'max:1000'],
         ]);
         $this->workflow->verifyFee($application, $feeClearance, auth()->user(), $data['status'], $data['notes'] ?? null);
         return back()->with('success', 'Fee clearance updated.');
@@ -154,7 +163,7 @@ class ApplicationController extends Controller
     {
         abort_unless(auth()->user()->canEncodePrism(), 403);
         $this->workflow->markPrismPending($application, auth()->user());
-        return back()->with('success', 'Application marked as PRISM encoding in progress.');
+        return back()->with('success', 'Enrollment recording is in progress.');
     }
 
     public function markOfficiallyEnrolled(Request $request, Application $application)
@@ -170,11 +179,11 @@ class ApplicationController extends Controller
             'Your college pre-enrollment evaluation is complete and PRISM encoding has been recorded. Reference: ' . $data['prism_reference_no']
         ));
 
-        return back()->with('success', 'PRISM encoding recorded. Application is officially enrolled.');
+        return back()->with('success', 'Enrollment recorded. Applicant is marked as enrolled.');
     }
 
     public function generateBatches(Request $request)
     {
-        return back()->with('error', 'Fixed payment batching is no longer used. Use Department/Insurance fee clearance verification and PRISM handoff instead.');
+        return back()->with('error', 'Fixed payment batching is no longer used. Verify the required fee clearances before recording enrollment.');
     }
 }

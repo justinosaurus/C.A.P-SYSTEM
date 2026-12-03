@@ -48,6 +48,9 @@ class RegisterController extends Controller
             $identity = $this->firebaseAuth->verifyIdToken($data['firebase_id_token']);
         } catch (AuthException) {
             return response()->json(['message' => 'Firebase could not verify this account. Please try registering again.'], 401);
+        } catch (\RuntimeException $exception) {
+            report($exception);
+            return response()->json(['message' => 'Server-side Firebase verification is unavailable. Ask the administrator to configure a valid Firebase service-account file.'], 503);
         }
 
         if (

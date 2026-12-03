@@ -6,7 +6,15 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Student;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/login');
+Route::get('/', function (\Illuminate\Http\Request $request) {
+    $user = $request->user();
+
+    if (! $user) {
+        return redirect()->route('login');
+    }
+
+    return redirect()->route($user->isAdmin() ? 'admin.dashboard' : 'student.dashboard');
+});
 Route::view('/verify-email', 'auth.verify-email')->name('verification.notice');
 
 Route::middleware('guest')->group(function () {
@@ -31,6 +39,7 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::post('/requirements', [Student\RequirementController::class, 'store'])->name('requirements.store');
     Route::post('/requirements/submit', [Student\RequirementController::class, 'submit'])->name('requirements.submit');
     Route::get('/documents/{document}', [Student\RequirementController::class, 'show'])->name('documents.show');
+    Route::get('/fee-proofs/{feeClearance}', [Student\FeeClearanceController::class, 'showProof'])->name('fee-proofs.show');
 
     Route::get('/appointments/{type}', [Student\AppointmentController::class, 'create'])->name('appointments.create');
     Route::post('/appointments/{type}', [Student\AppointmentController::class, 'store'])->name('appointments.store');
@@ -54,6 +63,7 @@ Route::middleware(['auth', 'role:admin,admissions_staff,admissions_admin,prism_e
     Route::post('/applications/{application}/prism/enroll', [Admin\ApplicationController::class, 'markOfficiallyEnrolled'])->name('applications.prism.enroll');
     Route::post('/batches/generate', [Admin\ApplicationController::class, 'generateBatches'])->name('batches.generate');
     Route::get('/documents/{document}', [Student\RequirementController::class, 'show'])->name('documents.show');
+    Route::get('/fee-proofs/{feeClearance}', [Student\FeeClearanceController::class, 'showProof'])->name('fee-proofs.show');
 
     Route::get('/announcements', [Admin\AnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('/announcements', [Admin\AnnouncementController::class, 'store'])->name('announcements.store');

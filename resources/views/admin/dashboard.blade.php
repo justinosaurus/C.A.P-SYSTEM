@@ -12,7 +12,7 @@
     <a class="card" href="{{ route('admin.applications.index', ['queue' => 'requirements']) }}"><div class="queue-title">Requirements awaiting review</div><div class="queue-count">{{ $awaitingReview }}</div><p class="queue-hint">Review submitted documents and notes</p></a>
     <a class="card" href="{{ route('admin.applications.index', ['queue' => 'results']) }}"><div class="queue-title">Exam results ready to release</div><div class="queue-count">{{ $readyToRelease }}</div><p class="queue-hint">Saved results waiting for publication</p></a>
     <a class="card" href="{{ route('admin.applications.index', ['queue' => 'fees']) }}"><div class="queue-title">Applicants in fee clearance</div><div class="queue-count">{{ $awaitingClearance }}</div><p class="queue-hint">Verify fees or record an allowed waiver</p></a>
-    <a class="card" href="{{ route('admin.applications.index', ['queue' => 'prism']) }}"><div class="queue-title">Ready for PRISM handoff</div><div class="queue-count">{{ $awaitingPrism }}</div><p class="queue-hint">All required gates are satisfied</p></a>
+    <a class="card" href="{{ route('admin.applications.index', ['queue' => 'prism']) }}"><div class="queue-title">Ready for enrollment</div><div class="queue-count">{{ $awaitingPrism }}</div><p class="queue-hint">All requirements and fee clearances are complete</p></a>
 </div>
 
 <div class="grid">
@@ -27,12 +27,24 @@
     </div>
     <div class="stage-board">
         @foreach (\App\Models\Application::STAGE_GROUPS as $group => $stageKeys)
-            @php $groupTotal = collect($stageKeys)->sum(fn ($key) => (int) ($counts[$key] ?? 0)); $isTerminalGroup = $group === 'Closed'; @endphp
+            @php
+                $groupTotal = collect($stageKeys)->sum(fn ($key) => (int) ($counts[$key] ?? 0));
+                $isTerminalGroup = $group === 'Closed';
+                $displayGroup = $group === 'Fee Clearance & PRISM' ? 'Enrollment' : $group;
+            @endphp
             <section class="stage-group">
-                <div class="stage-group-head"><h4>{{ $group }}</h4><span class="stage-group-total">{{ $groupTotal }} {{ \Illuminate\Support\Str::plural('applicant', $groupTotal) }}</span></div>
+                <div class="stage-group-head"><h4>{{ $displayGroup }}</h4><span class="stage-group-total">{{ $groupTotal }} {{ \Illuminate\Support\Str::plural('applicant', $groupTotal) }}</span></div>
                 <div class="stage-list">
                     @foreach ($stageKeys as $key)
-                        @php $count = (int) ($counts[$key] ?? 0); $label = \App\Models\Application::STAGES[$key] ?? $key; $shortLabel = \Illuminate\Support\Str::before($label, ' - '); @endphp
+                        @php
+                            $count = (int) ($counts[$key] ?? 0);
+                            $label = match ($key) {
+                                'prism_pending' => 'Enrollment in progress',
+                                'officially_enrolled' => 'Enrolled',
+                                default => \App\Models\Application::STAGES[$key] ?? $key,
+                            };
+                            $shortLabel = \Illuminate\Support\Str::before($label, ' - ');
+                        @endphp
                         <a class="stage-row {{ $isTerminalGroup ? 'is-terminal' : '' }} {{ $count > 0 ? 'is-active' : '' }}" href="{{ route('admin.applications.index', ['stage' => $key]) }}">
                             <span class="stage-name">{{ $shortLabel }}</span><span class="stage-count {{ $count > 0 ? 'has-items' : '' }} {{ $isTerminalGroup ? 'is-terminal' : '' }}">{{ $count }}</span>
                         </a>

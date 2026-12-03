@@ -1,16 +1,35 @@
 @extends('layouts.app')
 @section('title', $application->user->name)
 @section('content')
-@php $p = $application->user->profile; $actor = auth()->user(); @endphp
+@php
+    $p = $application->user->profile;
+    $actor = auth()->user();
+    $canReview = $actor->canReviewRequirements();
+    $canEvaluate = $actor->canRecordEvaluation();
+    $canEncode = $actor->canEncodePrism();
+    $displayStage = match ($application->stage) {
+        'prism_pending' => 'Enrollment in progress',
+        'officially_enrolled' => 'Enrolled',
+        default => $application->stage_label,
+    };
+    $enrollmentStatus = match ($application->prism_status) {
+        'pending' => 'In progress',
+        'encoded' => 'Enrolled',
+        default => 'Not ready',
+    };
+@endphp
 <p><a href="{{ route('admin.applications.index') }}">← All applications</a></p>
 
 <div class="grid">
     <section class="card">
         <h3>Applicant overview</h3>
         <h2>{{ $p?->full_name ?? $application->user->name }}</h2>
-        <p>{{ $p?->student_status }} · {{ $p?->course_applied }}<br>{{ $application->user->email }} · {{ $p?->contact_number }}<br>{{ $p?->address }}</p>
-        <p class="muted">CAT: {{ $application->cat_status ?? '—' }} {{ $application->cat_reference_no ? ' · Ref '.$application->cat_reference_no : '' }}</p>
-        @if($application->stage === 'eligibility_pending' && $actor->canReviewRequirements())
+        <p>{{ $p?->student_status }} · {{ $p?->course_applied }}@unless($canEncode && !$canReview && !$canEvaluate)<br>{{ $application->user->email }}@endunless</p>
+        @if($canReview || $canEvaluate)
+            <p>{{ $p?->contact_number }}<br>{{ $p?->address }}</p>
+            <p class="muted">CAT: {{ $application->cat_status ?? '—' }} {{ $application->cat_reference_no ? ' · Ref '.$application->cat_reference_no : '' }}</p>
+        @endif
+        @if($application->stage === 'eligibility_pending' && $canReview)
             <form method="POST" action="{{ route('admin.applications.eligibility', $application) }}" class="row">
                 @csrf @method('PATCH')
                 <label class="sr-only" for="cat-reference">CAT reference number</label><input id="cat-reference" type="text" name="cat_reference_no" placeholder="CAT reference number" required>
@@ -21,7 +40,7 @@
 
     <section class="card">
         <h3>Current status and next action</h3>
-        <p><span class="badge">{{ $application->stage_label }}</span></p>
+        <p><span class="badge">{{ $displayStage }}</span></p>
         <p class="muted">
             @if($application->stage === 'eligibility_pending') CAT eligibility is awaiting confirmation.
             @elseif(in_array($application->stage, ['requirements_submitted','requirements_in_review'], true)) Review the submitted requirements below.
@@ -29,13 +48,14 @@
             @elseif($application->stage === 'exam_passed') The applicant may schedule an interview.
             @elseif($application->stage === 'interview_scheduled') Record the interview decision when evaluation is complete.
             @elseif($application->stage === 'accepted_for_clearance') Verify required fee clearances below.
-            @elseif(in_array($application->stage, ['eligible_for_official_enrollment','prism_pending'], true)) Authorized PRISM staff can record the official handoff below.
+            @elseif(in_array($application->stage, ['eligible_for_official_enrollment','prism_pending'], true)) Authorized college staff can record the enrollment below.
             @else Review the information below. Actions appear only when permitted by the current workflow stage and your role.
             @endif
         </p>
     </section>
 </div>
 
+@if($canReview)
 <section class="card detail-section">
         <h3>Requirements (manual review)</h3>
         @forelse ($application->documents->sortByDesc('id')->unique('label') as $d)
@@ -43,7 +63,7 @@
                 <div><a href="{{ route('admin.documents.show', $d) }}" target="_blank" rel="noopener">{{ $d->label }}</a> <span class="muted">({{ $d->original_name }})</span></div>
                 <div>Status: <span class="badge {{ $d->isApprovedOrWaived() ? 'ok' : (in_array($d->status,['rejected','resubmission_requested']) ? 'bad' : 'warn') }}">{{ str_replace('_', ' ', $d->status) }}</span></div>
                 @if($d->student_visible_note)<div class="muted">Note: {{ $d->student_visible_note }}</div>@endif
-                @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review','requirements_returned'], true))
+                @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true))
                     <form method="POST" action="{{ route('admin.applications.documents.review', [$application, $d]) }}" class="review-form">
                         @csrf @method('PATCH')
                         <div><label for="review-status-{{ $d->id }}">Review decision</label><select id="review-status-{{ $d->id }}" name="status">
@@ -58,7 +78,9 @@
             </div>
         @empty <p class="muted">No documents uploaded.</p> @endforelse
 </section>
+@endif
 
+@if($canReview || $canEvaluate)
 <section class="card detail-section">
     <h3>Exam</h3>
     <p>Date: {{ $application->examAppointment?->appointment_date->format('F j, Y') ?? '—' }} · Ref: {{ $application->examAppointment?->reference_no ?? '—' }}</p>
@@ -73,7 +95,9 @@
         <p>Result: <span class="badge {{ $application->exam_result==='passed'?'ok':'bad' }}">{{ $application->exam_result }}</span> · released {{ $application->exam_result_released_at?->format('M j, Y g:i A') ?? 'not yet' }}</p>
     @endif
 </section>
+@endif
 
+@if($canEvaluate)
 <section class="card detail-section">
     <h3>Interview &amp; Final Evaluation</h3>
     <p>Date: {{ $application->interviewAppointment?->appointment_date->format('F j, Y') ?? '—' }} · Ref: {{ $application->interviewAppointment?->reference_no ?? '—' }}</p>
@@ -91,18 +115,23 @@
         @if($application->interview_notes)<p class="muted">{{ $application->interview_notes }}</p>@endif
     @endif
 </section>
+@endif
 
 <section class="card detail-section">
-    <h3>Pre-PRISM Fee Clearance</h3>
+    <h3>Pre-enrollment Fee Clearance</h3>
     @forelse ($application->feeClearances as $fee)
         <div class="review-item">
             <p><strong>{{ $fee->label }}</strong> — <span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ str_replace('_', ' ', $fee->status) }}</span></p>
-            <p class="muted">Ref: {{ $fee->reference_no ?? '—' }} {{ $fee->proof_path ? ' · proof uploaded' : '' }}</p>
+            @if($canReview || $canEvaluate)
+                <p class="muted">Ref: {{ $fee->reference_no ?? '—' }}
+                    @if($fee->proof_path) · <a href="{{ route('admin.fee-proofs.show', $fee) }}" target="_blank" rel="noopener">View payment proof</a>@endif
+                </p>
+            @endif
             @if($actor->canReviewRequirements())
                 <form method="POST" action="{{ route('admin.applications.fees.verify', [$application, $fee]) }}" class="row" style="margin-top:.25rem">
                     @csrf @method('PATCH')
                     <div><label for="fee-status-{{ $fee->id }}">Verification status</label><select id="fee-status-{{ $fee->id }}" name="status"><option value="verified_paid">Verified paid</option><option value="pending_verification">Still verifying</option><option value="unpaid">Unpaid / rejected</option></select></div>
-                    <div><label for="fee-note-{{ $fee->id }}">Verification note</label><input id="fee-note-{{ $fee->id }}" type="text" name="notes" placeholder="Optional context for the record"></div>
+                    <div><label for="fee-note-{{ $fee->id }}">Verification note</label><input id="fee-note-{{ $fee->id }}" type="text" name="notes" placeholder="Required when confirming payment"></div>
                     <button class="btn sm">Update verification</button>
                 </form>
             @endif
@@ -120,34 +149,43 @@
 </section>
 
 <section class="card detail-section">
-    <h3>PRISM Handoff</h3>
-    <p>PRISM status: <span class="badge">{{ str_replace('_', ' ', $application->prism_status ?? 'not_ready') }}</span></p>
-    @if($application->prism_reference_no)<p>Reference: <strong>{{ $application->prism_reference_no }}</strong> · encoded {{ $application->prism_encoded_at?->format('M j, Y g:i A') }}</p>@endif
+    <h3>Enrollment</h3>
+    <p>Enrollment status: <span class="badge">{{ $enrollmentStatus }}</span></p>
+    @if($application->prism_reference_no)<p>Enrollment reference: <strong>{{ $application->prism_reference_no }}</strong> · recorded {{ $application->prism_encoded_at?->format('M j, Y g:i A') }}</p>@endif
     @if(in_array($application->stage, ['eligible_for_official_enrollment','prism_pending'], true) && $actor->canEncodePrism())
         @if($application->stage === 'eligible_for_official_enrollment')
-            <form method="POST" action="{{ route('admin.applications.prism.pending', $application) }}" style="margin-bottom:.5rem">@csrf <button class="btn sm ghost">Mark PRISM encoding in progress</button></form>
+            <form method="POST" action="{{ route('admin.applications.prism.pending', $application) }}" style="margin-bottom:.5rem">@csrf <button class="btn sm ghost">Mark enrollment in progress</button></form>
         @endif
         <form method="POST" action="{{ route('admin.applications.prism.enroll', $application) }}">
             @csrf
             <div class="row">
-                <div><label for="prism-reference">PRISM reference number</label><input id="prism-reference" type="text" name="prism_reference_no" required></div>
+                <div><label for="prism-reference">Enrollment reference number</label><input id="prism-reference" type="text" name="prism_reference_no" required></div>
                 <div><label for="prism-notes">Notes (optional)</label><input id="prism-notes" type="text" name="prism_notes"></div>
-                <button class="btn ok sm" onclick="return confirm('Record PRISM encoding and mark officially enrolled?')">Record Official Enrollment</button>
+                <button class="btn ok sm" onclick="return confirm('Record enrollment and mark this applicant enrolled?')">Mark as enrolled</button>
             </div>
         </form>
     @elseif($application->stage === 'officially_enrolled')
         <p><span class="badge ok">OFFICIALLY ENROLLED</span></p>
     @else
-        <p class="muted">PRISM handoff becomes available when all gates and fee clearances are satisfied.</p>
+        <p class="muted">Enrollment becomes available when all requirements and fee clearances are complete.</p>
     @endif
 </section>
 
 <details class="card detail-section">
     <summary style="cursor:pointer;font-weight:650;font-size:1.05rem">Audit history</summary>
-    @forelse($application->statusLogs->take(20) as $log)
+    @forelse($application->statusLogs->when($canEncode && !$canReview && !$canEvaluate, fn ($logs) => $logs->whereIn('action', ['eligible_for_official_enrollment', 'prism_encoding_started', 'prism_encoded_officially_enrolled']))->take(20) as $log)
+        @php
+            $auditAction = match ($log->action) {
+                'prism_encoding_started' => 'Enrollment recording started',
+                'prism_encoded_officially_enrolled' => 'Enrollment recorded',
+                default => str_replace('_', ' ', $log->action),
+            };
+            $fromStage = $log->from_stage ? ($log->from_stage === 'prism_pending' ? 'Enrollment in progress' : \Illuminate\Support\Str::headline($log->from_stage)) : null;
+            $toStage = $log->to_stage ? ($log->to_stage === 'prism_pending' ? 'Enrollment in progress' : \Illuminate\Support\Str::headline($log->to_stage)) : null;
+        @endphp
         <div class="review-item">
-            <strong>{{ $log->action }}</strong> <span class="muted">{{ $log->created_at?->format('M j, Y g:i A') }} · {{ $log->actor?->name ?? 'System' }} ({{ $log->actor_role ?? 'n/a' }})</span>
-            @if($log->from_stage || $log->to_stage)<div class="muted">{{ $log->from_stage }} → {{ $log->to_stage }}</div>@endif
+            <strong>{{ $auditAction }}</strong> <span class="muted">{{ $log->created_at?->format('M j, Y g:i A') }} · {{ $log->actor?->name ?? 'System' }} ({{ $log->actor_role ?? 'n/a' }})</span>
+            @if($log->from_stage || $log->to_stage)<div class="muted">{{ $fromStage }} → {{ $toStage }}</div>@endif
             @if($log->reason)<div class="muted">Reason: {{ $log->reason }}</div>@endif
         </div>
     @empty

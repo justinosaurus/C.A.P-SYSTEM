@@ -1,13 +1,3 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import {
-    createUserWithEmailAndPassword,
-    getAuth,
-    sendEmailVerification,
-    sendPasswordResetEmail,
-    signInWithEmailAndPassword,
-    signOut,
-} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-
 const form = document.querySelector('[data-firebase-auth]');
 const message = document.querySelector('[data-auth-message]');
 const resetButton = document.getElementById('firebase-forgot-password');
@@ -17,6 +7,23 @@ if (form && message && configElement) {
     const config = JSON.parse(configElement.textContent);
     const requiredConfig = ['apiKey', 'authDomain', 'projectId', 'appId'];
     const missingConfig = requiredConfig.filter((key) => !config[key]);
+    let firebaseAuthPromise;
+
+    const loadFirebaseAuth = () => {
+        if (!firebaseAuthPromise) {
+            firebaseAuthPromise = Promise.all([
+                import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+                import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
+            ]).then(([firebaseApp, firebaseAuth]) => {
+                const app = firebaseApp.getApps().find((candidate) => candidate.name === '[DEFAULT]')
+                    || firebaseApp.initializeApp(config);
+
+                return { auth: firebaseAuth.getAuth(app), api: firebaseAuth };
+            });
+        }
+
+        return firebaseAuthPromise;
+    };
 
     if (missingConfig.length) {
         message.textContent = `Firebase is not configured. Set: ${missingConfig.map((key) => `FIREBASE_${key.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase()}`).join(', ')}.`;
@@ -24,7 +31,6 @@ if (form && message && configElement) {
         if (submitButton) submitButton.disabled = true;
         if (resetButton) resetButton.disabled = true;
     } else {
-        const auth = getAuth(initializeApp(config));
         const csrfToken = form.elements.namedItem('_token').value;
         const setMessage = (text) => {
             message.textContent = text;
@@ -112,7 +118,9 @@ if (form && message && configElement) {
                 resetButton.disabled = true;
 
                 try {
-                    await sendPasswordResetEmail(auth, emailInput.value);
+                    setMessage('Connecting to Firebase…');
+                    const { auth, api } = await loadFirebaseAuth();
+                    await api.sendPasswordResetEmail(auth, emailInput.value);
                     setMessage(resetEmailSentMessage);
                 } catch (error) {
                     if (error.code === 'auth/user-not-found') {
@@ -138,6 +146,8 @@ if (form && message && configElement) {
             if (submitButton) submitButton.disabled = true;
 
             try {
+                setMessage('Connecting securely…');
+                const { auth, api } = await loadFirebaseAuth();
                 const email = form.elements.namedItem('email').value.trim();
                 const password = form.elements.namedItem('password').value;
 
@@ -146,17 +156,19 @@ if (form && message && configElement) {
                         throw new Error('The password confirmation does not match.');
                     }
 
-                    const credential = await createUserWithEmailAndPassword(auth, email, password);
+                    const credential = await api.createUserWithEmailAndPassword(auth, email, password);
+                    setMessage('Saving your application…');
                     const result = await postRegistration(await credential.user.getIdToken());
 
                     if (credential.user.emailVerified) {
-                        await signOut(auth);
+                        await api.signOut(auth);
                         window.location.assign(result.redirect);
                         return;
                     }
 
                     try {
-                        await sendEmailVerification(credential.user, {
+                        setMessage('Sending your verification email…');
+                        await api.sendEmailVerification(credential.user, {
                             url: verificationUrlFor(email).toString(),
                         });
                     } catch {
@@ -168,11 +180,11 @@ if (form && message && configElement) {
                     return;
                 }
 
-                const credential = await signInWithEmailAndPassword(auth, email, password);
+                const credential = await api.signInWithEmailAndPassword(auth, email, password);
 
                 if (!credential.user.emailVerified) {
                     const verificationUrl = verificationUrlFor(email);
-                    await sendEmailVerification(credential.user, { url: verificationUrl.toString() });
+                    await api.sendEmailVerification(credential.user, { url: verificationUrl.toString() });
                     window.location.assign(verificationUrl.toString());
                     return;
                 }
@@ -190,7 +202,7 @@ if (form && message && configElement) {
                 const result = await response.json();
 
                 if (!response.ok) {
-                    await signOut(auth);
+                    await api.signOut(auth);
                     throw new Error(result.message || 'The account could not be signed in.');
                 }
 

@@ -79,5 +79,5 @@
 </form>
 <script type="application/json" id="firebase-config">@json(config('services.firebase.web'))</script>
 <script defer src="{{ asset('js/auth-wizard.js') }}"></script>
-<script type="module" src="{{ asset('js/firebase-auth.js') }}"></script>
+<script type="module" src="{{ asset('js/firebase-auth.js') }}?v={{ filemtime(public_path('js/firebase-auth.js')) }}"></script>
 @endsection

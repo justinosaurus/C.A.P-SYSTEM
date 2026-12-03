@@ -155,6 +155,20 @@ class FirebaseAuthenticationTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_missing_server_firebase_credentials_return_a_clear_service_error(): void
+    {
+        $firebaseAuth = Mockery::mock(FirebaseAuthService::class);
+        $firebaseAuth->shouldReceive('verifyIdToken')
+            ->once()
+            ->with('valid-id-token')
+            ->andThrow(new \RuntimeException('FIREBASE_CREDENTIALS is missing'));
+        $this->app->instance(FirebaseAuthService::class, $firebaseAuth);
+
+        $this->postJson(route('login.store'), ['id_token' => 'valid-id-token'])
+            ->assertServiceUnavailable()
+            ->assertJsonPath('message', 'Server-side Firebase verification is unavailable. Ask the administrator to configure a valid Firebase service-account file.');
+    }
+
     private function mockFirebaseIdentity(array $identity): void
     {
         $firebaseAuth = Mockery::mock(FirebaseAuthService::class);

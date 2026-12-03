@@ -30,7 +30,7 @@ class RequirementController extends Controller
 
     public function store(Request $request)
     {
-        $application = auth()->user()->application()->load('documents');
+        $application = auth()->user()->application()->with('documents')->firstOrFail();
         abort_unless(in_array($application->stage, ['eligible', 'requirements_returned'], true), 403, 'Requirements cannot be uploaded at this stage.');
 
         $request->validate([
@@ -82,7 +82,8 @@ class RequirementController extends Controller
     public function show(Document $document)
     {
         $owner = $document->application->user_id === auth()->id();
-        abort_unless($owner || auth()->user()->isAdmin(), 403);
+        $reviewer = auth()->user()->canReviewRequirements() || auth()->user()->canRecordEvaluation();
+        abort_unless($owner || $reviewer, 403);
 
         return Storage::disk('local')->response($document->path, $document->original_name);
     }

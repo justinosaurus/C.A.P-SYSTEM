@@ -81,6 +81,7 @@
             <div style="border-top:1px solid #eee;padding:.75rem 0">
                 <p><strong>{{ $fee->label }}</strong> — <span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ $fee->status }}</span></p>
                 @if($fee->reference_no)<p class="muted">Reference: {{ $fee->reference_no }}</p>@endif
+                @if($fee->proof_path)<p><a href="{{ route('student.fee-proofs.show', $fee) }}">View submitted proof</a></p>@endif
                 @if($fee->student_visible_note ?? false)<p class="muted">{{ $fee->student_visible_note }}</p>@endif
                 @if(!$fee->isCleared() && in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending'], true))
                     <form method="POST" action="{{ route('student.fee-clearances.proof', $fee) }}" enctype="multipart/form-data">

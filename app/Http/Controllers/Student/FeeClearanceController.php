@@ -26,14 +26,37 @@ class FeeClearanceController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $previousProofPath = $feeClearance->proof_path;
+        $newProofPath = null;
         if ($request->hasFile('proof')) {
             $file = $request->file('proof');
-            $data['proof_path'] = $file->store("fee-proofs/{$application->id}", 'local');
+            $newProofPath = $file->store("fee-proofs/{$application->id}", 'local');
+            $data['proof_path'] = $newProofPath;
             $data['proof_original_name'] = $file->getClientOriginalName();
         }
 
-        $this->workflow->submitFeeProof($application, $feeClearance, auth()->user(), $data);
+        try {
+            $this->workflow->submitFeeProof($application, $feeClearance, auth()->user(), $data);
+        } catch (\Throwable $exception) {
+            if ($newProofPath) {
+                Storage::disk('local')->delete($newProofPath);
+            }
+            throw $exception;
+        }
+        if ($previousProofPath && $newProofPath && $previousProofPath !== $newProofPath) {
+            Storage::disk('local')->delete($previousProofPath);
+        }
 
         return back()->with('success', 'Fee proof submitted for staff verification.');
+    }
+
+    public function showProof(FeeClearance $feeClearance)
+    {
+        $application = $feeClearance->application;
+        $owner = $application->user_id === auth()->id();
+        $reviewer = auth()->user()->canReviewRequirements() || auth()->user()->canRecordEvaluation();
+        abort_unless(($owner || $reviewer) && $feeClearance->proof_path, 404);
+
+        return Storage::disk('local')->response($feeClearance->proof_path, $feeClearance->proof_original_name);
     }
 }

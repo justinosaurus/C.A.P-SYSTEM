@@ -15,6 +15,7 @@ class AnnouncementController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->canRecordEvaluation(), 403);
         $data = $request->validate(['title' => ['required', 'max:150'], 'body' => ['required', 'max:5000']]);
         Announcement::create($data + ['user_id' => auth()->id()]);
 
@@ -23,6 +24,7 @@ class AnnouncementController extends Controller
 
     public function destroy(Announcement $announcement)
     {
+        abort_unless(auth()->user()->canRecordEvaluation(), 403);
         $announcement->delete();
 
         return back()->with('success', 'Announcement deleted.');

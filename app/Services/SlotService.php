@@ -7,6 +7,7 @@ use App\Models\Appointment;
 use App\Models\Application;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 
 /**
  * Enforces the "50 students per day" rule for each appointment type.
@@ -48,33 +49,56 @@ class SlotService
      */
     public function book(Application $application, string $type, string $date): Appointment
     {
-        return DB::transaction(function () use ($application, $type, $date) {
-            $taken = Appointment::where('type', $type)
-                ->whereDate('appointment_date', $date)
-                ->lockForUpdate()
-                ->count();
+        $maxAttempts = max(1, (int) config('cics.daily_slots'));
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+            try {
+                return DB::transaction(function () use ($application, $type, $date) {
+                    $existing = Appointment::where('application_id', $application->id)->where('type', $type)->first();
+                    if ($existing) {
+                        return $existing;
+                    }
 
-            if ($taken >= config('cics.daily_slots')) {
-                throw new SlotFullException('That date is already full. Please choose another date.');
+                    $taken = Appointment::where('type', $type)
+                        ->whereDate('appointment_date', $date)
+                        ->lockForUpdate()
+                        ->count();
+
+                    if ($taken >= config('cics.daily_slots')) {
+                        throw new SlotFullException('That date is already full. Please choose another date.');
+                    }
+
+                    $appointment = Appointment::create([
+                        'application_id' => $application->id,
+                        'type' => $type,
+                        'appointment_date' => $date,
+                        'slot_number' => $taken + 1,
+                    ]);
+                    $appointment->update(['reference_no' => sprintf(
+                        'CICS-%s-%s-%05d',
+                        $type === Appointment::EXAM ? 'EX' : 'IN',
+                        now()->format('Y'),
+                        $appointment->id
+                    )]);
+
+                    return $appointment;
+                });
+            } catch (QueryException $exception) {
+                $sqlState = $exception->errorInfo[0] ?? (string) $exception->getCode();
+                $message = strtolower($exception->getMessage());
+                $uniqueConflict = in_array($sqlState, ['23000', '23505'], true)
+                    && (str_contains($message, 'unique') || str_contains($message, 'duplicate'));
+                $deadlock = in_array($sqlState, ['40001', '40P01'], true) || str_contains($message, 'deadlock');
+                if (! $uniqueConflict && ! $deadlock) {
+                    throw $exception;
+                }
+
+                $existing = Appointment::where('application_id', $application->id)->where('type', $type)->first();
+                if ($existing) {
+                    return $existing;
+                }
             }
+        }
 
-            $appointment = Appointment::create([
-                'application_id'   => $application->id,
-                'type'             => $type,
-                'appointment_date' => $date,
-                'slot_number'      => $taken + 1,
-            ]);
-
-            $appointment->update([
-                'reference_no' => sprintf(
-                    'CICS-%s-%s-%05d',
-                    $type === Appointment::EXAM ? 'EX' : 'IN',
-                    now()->format('Y'),
-                    $appointment->id
-                ),
-            ]);
-
-            return $appointment;
-        });
+        throw new SlotFullException('That date is busy. Please choose another date and try again.');
     }
 }
