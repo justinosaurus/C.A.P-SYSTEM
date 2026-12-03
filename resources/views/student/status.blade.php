@@ -78,7 +78,7 @@
         <p class="muted">Fee clearance records will appear after interview acceptance.</p>
     @else
         @foreach ($application->feeClearances as $fee)
-            <div style="border-top:1px solid #eee;padding:.75rem 0">
+            <div class="{{ !$fee->isCleared() && in_array($application->stage, ['accepted_for_clearance','eligible_for_official_enrollment','prism_pending'], true) ? 'fee-clearance-attention' : '' }}" style="border-top:1px solid #eee;padding:.75rem 0">
                 <p><strong>{{ $fee->label }}</strong> — <span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ $fee->status }}</span></p>
                 @if($fee->reference_no)<p class="muted">Reference: {{ $fee->reference_no }}</p>@endif
                 @if($fee->proof_path)<p><a href="{{ route('student.fee-proofs.show', $fee) }}">View submitted proof</a></p>@endif

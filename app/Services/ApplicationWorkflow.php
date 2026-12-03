@@ -136,23 +136,35 @@ class ApplicationWorkflow
                 throw WorkflowException::invalidTransition($application->stage, $application->stage, 'Documents can only be reviewed during requirements review.');
             }
 
-            $latestDocumentIds = $application->documents()
-                ->selectRaw('MAX(id) as id')
-                ->groupBy('label')
+            $reviewableStatuses = [
+                Document::STATUS_UPLOADED,
+                Document::STATUS_SUBMITTED,
+                Document::STATUS_PENDING_REVIEW,
+                Document::STATUS_REJECTED,
+                Document::STATUS_RESUBMISSION_REQUESTED,
+            ];
+            $latestReviewableIds = $application->documents()
+                ->orderByDesc('id')
+                ->get()
+                ->unique('label')
+                ->filter(fn (Document $document) => in_array($document->status, $reviewableStatuses, true))
                 ->pluck('id')
                 ->map(fn ($id) => (string) $id)
                 ->all();
             $reviewedDocumentIds = array_map('strval', array_keys($reviews));
-            sort($latestDocumentIds);
+            sort($latestReviewableIds);
             sort($reviewedDocumentIds);
-            if ($reviewedDocumentIds !== $latestDocumentIds) {
-                throw ValidationException::withMessages(['documents' => 'Review every latest document version on this page. Refresh and try again.']);
+            if ($reviewedDocumentIds !== $latestReviewableIds) {
+                throw ValidationException::withMessages(['documents' => 'Review every latest document that still needs a decision. Refresh and try again.']);
             }
 
             foreach ($reviews as $documentId => $review) {
                 $document = Document::query()->where('application_id', $application->id)->lockForUpdate()->findOrFail($documentId);
                 $status = $review['status'];
                 $note = $review['note'] ?? null;
+                if (! in_array($document->status, $reviewableStatuses, true)) {
+                    throw ValidationException::withMessages(["documents.{$documentId}.status" => 'Approved documents cannot be reviewed again.']);
+                }
                 if (! in_array($status, [Document::STATUS_APPROVED, Document::STATUS_REJECTED, Document::STATUS_RESUBMISSION_REQUESTED, Document::STATUS_WAIVED], true)) {
                     throw ValidationException::withMessages(["documents.{$documentId}.status" => 'Invalid document review status.']);
                 }
@@ -179,7 +191,7 @@ class ApplicationWorkflow
 
     public function syncRequirementsStage(Application $application, User $actor): Application
     {
-        $application->loadMissing('documents');
+        $application->load(['documents', 'user.profile']);
         if (! in_array($application->stage, ['requirements_submitted', 'requirements_in_review'], true)) {
             return $application;
         }

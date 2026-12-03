@@ -17,11 +17,66 @@
         'encoded' => 'Enrolled',
         default => 'Not ready',
     };
+    $phase = match (true) {
+        in_array($application->stage, ['eligibility_pending', 'eligible'], true) => ['number' => 1, 'label' => 'CAT eligibility'],
+        in_array($application->stage, ['requirements_submitted', 'requirements_in_review', 'requirements_returned', 'requirements_approved'], true) => ['number' => 2, 'label' => 'Requirements'],
+        in_array($application->stage, ['exam_scheduled', 'exam_passed', 'exam_failed'], true) => ['number' => 3, 'label' => 'CICS exam'],
+        in_array($application->stage, ['interview_scheduled', 'accepted_for_clearance', 'not_approved'], true) => ['number' => 4, 'label' => 'Interview'],
+        in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true) => ['number' => 5, 'label' => 'Fee clearance & PRISM'],
+        default => ['number' => 6, 'label' => 'Closed'],
+    };
+    $stageTone = in_array($application->stage, ['officially_enrolled'], true) ? 'complete' : (in_array($application->stage, ['exam_failed', 'not_approved', 'closed_rejected', 'closed_ineligible', 'closed_failed', 'closed_withdrawn', 'closed_expired'], true) ? 'closed' : 'attention');
+    $nextAction = match ($application->stage) {
+        'eligibility_pending' => 'Confirm the CAT pass and record its reference.',
+        'eligible' => 'Waiting for the applicant to upload and submit requirements.',
+        'requirements_submitted', 'requirements_in_review' => 'Review every current document and save the decisions together.',
+        'requirements_returned' => 'Waiting for the applicant to replace the returned documents.',
+        'requirements_approved' => 'Waiting for the applicant to schedule the CICS exam.',
+        'exam_scheduled' => $application->exam_result ? 'Release the saved exam result to the applicant.' : 'Record the exam result after evaluation.',
+        'exam_passed' => 'Waiting for the applicant to schedule an interview.',
+        'exam_failed' => 'Evaluation ended because the applicant did not pass the exam.',
+        'interview_scheduled' => 'Record the interview decision and notes.',
+        'accepted_for_clearance' => 'Verify both fee clearances or record an authorized waiver.',
+        'not_approved' => 'Evaluation ended. Review the audit history for the decision.',
+        'eligible_for_official_enrollment' => 'College staff can begin the PRISM handoff.',
+        'prism_pending' => 'Record the official PRISM enrollment reference when encoding is complete.',
+        'officially_enrolled' => 'Enrollment is complete.',
+        default => 'This application is closed. Review the audit history for details.',
+    };
+    $needsStaffAction = match ($application->stage) {
+        'eligibility_pending', 'requirements_submitted', 'requirements_in_review', 'accepted_for_clearance' => $canReview,
+        'exam_scheduled', 'interview_scheduled' => $canEvaluate,
+        'eligible_for_official_enrollment', 'prism_pending' => $canEncode,
+        default => false,
+    };
+    if (in_array($application->stage, ['eligibility_pending', 'requirements_submitted', 'requirements_in_review', 'accepted_for_clearance'], true) && !$canReview) {
+        $nextAction = 'Waiting for admissions staff to complete this step.';
+    } elseif (in_array($application->stage, ['exam_scheduled', 'interview_scheduled'], true) && !$canEvaluate) {
+        $nextAction = 'Waiting for evaluation staff to complete this step.';
+    } elseif (in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending'], true) && !$canEncode) {
+        $nextAction = 'Waiting for the authorized PRISM encoder to complete this step.';
+    }
+    $isClosedStage = $phase['number'] === 6;
 @endphp
 <p><a href="{{ route('admin.applications.index') }}">← All applications</a></p>
 
+<section class="stage-summary {{ $stageTone }} {{ $needsStaffAction ? 'needs-attention' : '' }}" aria-labelledby="stage-summary-title">
+    <div class="stage-summary-top">
+        <div><p class="eyebrow">{{ $isClosedStage ? 'Application workflow closed' : 'Application stage · Phase '.$phase['number'].' of 5' }}</p><h1 id="stage-summary-title">{{ $phase['label'] }}</h1></div>
+        <span class="badge {{ $needsStaffAction ? 'warn' : ($stageTone === 'complete' ? 'ok' : ($stageTone === 'closed' ? 'bad' : '')) }}">{{ $displayStage }}</span>
+    </div>
+    @if(!$isClosedStage)
+    <ol class="stage-progress" aria-label="Application workflow progress">
+        @foreach (['CAT eligibility', 'Requirements', 'CICS exam', 'Interview', 'Fee clearance & PRISM'] as $stepIndex => $stepLabel)
+            <li class="{{ $stepIndex + 1 < $phase['number'] ? 'is-done' : ($stepIndex + 1 === $phase['number'] ? 'is-current' : '') }}"><span>{{ $stepIndex + 1 }}</span>{{ $stepLabel }}</li>
+        @endforeach
+    </ol>
+    @endif
+    <div class="stage-next"><strong>{{ $needsStaffAction ? 'Staff action needed' : 'What happens next' }}</strong><p>{{ $nextAction }}</p></div>
+</section>
+
 <div class="grid">
-    <section class="card">
+    <section class="card {{ $application->stage === 'eligibility_pending' && $canReview ? 'needs-attention' : '' }}">
         <h3>Applicant overview</h3>
         <h2>{{ $p?->full_name ?? $application->user->name }}</h2>
         <p>{{ $p?->student_status }} · {{ $p?->course_applied }}@unless($canEncode && !$canReview && !$canEvaluate)<br>{{ $application->user->email }}@endunless</p>
@@ -38,36 +93,28 @@
         @endif
     </section>
 
-    <section class="card">
-        <h3>Current status and next action</h3>
-        <p><span class="badge">{{ $displayStage }}</span></p>
-        <p class="muted">
-            @if($application->stage === 'eligibility_pending') CAT eligibility is awaiting confirmation.
-            @elseif(in_array($application->stage, ['requirements_submitted','requirements_in_review'], true)) Review the submitted requirements below.
-            @elseif($application->stage === 'exam_scheduled') Record the exam result when evaluation is complete.
-            @elseif($application->stage === 'exam_passed') The applicant may schedule an interview.
-            @elseif($application->stage === 'interview_scheduled') Record the interview decision when evaluation is complete.
-            @elseif($application->stage === 'accepted_for_clearance') Verify required fee clearances below.
-            @elseif(in_array($application->stage, ['eligible_for_official_enrollment','prism_pending'], true)) Authorized college staff can record the enrollment below.
-            @else Review the information below. Actions appear only when permitted by the current workflow stage and your role.
-            @endif
-        </p>
-    </section>
 </div>
 
 @if($canReview)
-<section class="card detail-section">
+@php
+    $latestDocuments = $application->documents->sortByDesc('id')->unique('label');
+    $reviewableDocuments = $latestDocuments->reject(fn ($document) => $document->isApprovedOrWaived());
+    $canSubmitDocumentReview = $actor->canReviewRequirements()
+        && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true)
+        && $reviewableDocuments->isNotEmpty();
+@endphp
+<section class="card detail-section {{ in_array($application->stage, ['requirements_submitted','requirements_in_review'], true) ? 'needs-attention' : '' }}">
         <h3>Requirements (manual review)</h3>
-        @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true))
+        @if($canSubmitDocumentReview)
         <form method="POST" action="{{ route('admin.applications.documents.review', $application) }}">
             @csrf @method('PATCH')
         @endif
-        @forelse ($application->documents->sortByDesc('id')->unique('label') as $d)
+        @forelse ($latestDocuments as $d)
             <div class="review-item">
                 <div><a href="{{ route('admin.documents.show', $d) }}" target="_blank" rel="noopener">{{ $d->label }}</a> <span class="muted">({{ $d->original_name }})</span></div>
                 <div>Status: <span class="badge {{ $d->isApprovedOrWaived() ? 'ok' : (in_array($d->status,['rejected','resubmission_requested']) ? 'bad' : 'warn') }}">{{ str_replace('_', ' ', $d->status) }}</span></div>
                 @if($d->student_visible_note)<div class="muted">Note: {{ $d->student_visible_note }}</div>@endif
-                @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true))
+                @if($canSubmitDocumentReview && !$d->isApprovedOrWaived())
                         <div class="review-form">
                         <div><label for="review-status-{{ $d->id }}">Review decision</label><select id="review-status-{{ $d->id }}" name="documents[{{ $d->id }}][status]" required>
                             <option value="" selected disabled>Select a decision</option>
@@ -77,20 +124,22 @@
                         </select></div>
                         <div><label for="review-note-{{ $d->id }}">Staff note <span class="muted">(required for reject or resubmission)</span></label><input id="review-note-{{ $d->id }}" type="text" name="documents[{{ $d->id }}][note]" placeholder="Explain what the student needs to know"></div>
                         </div>
+                @elseif($d->isApprovedOrWaived())
+                    <div class="muted">This document is already approved and does not need another review.</div>
                 @endif
             </div>
         @empty <p class="muted">No documents uploaded.</p> @endforelse
-        @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true) && $application->documents->isNotEmpty())
+        @if($canSubmitDocumentReview)
             <button class="btn sm">Save review</button>
         @endif
-        @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true))
+        @if($canSubmitDocumentReview)
         </form>
         @endif
 </section>
 @endif
 
 @if($canReview || $canEvaluate)
-<section class="card detail-section">
+<section class="card detail-section {{ $application->stage === 'exam_scheduled' && $actor->canRecordEvaluation() ? 'needs-attention' : '' }}">
     <h3>Exam</h3>
     <p>Date: {{ $application->examAppointment?->appointment_date->format('F j, Y') ?? '—' }} · Ref: {{ $application->examAppointment?->reference_no ?? '—' }}</p>
     @if ($application->stage === 'exam_scheduled' && $actor->canRecordEvaluation())
@@ -107,7 +156,7 @@
 @endif
 
 @if($canEvaluate)
-<section class="card detail-section">
+<section class="card detail-section {{ $application->stage === 'interview_scheduled' && $actor->canRecordEvaluation() ? 'needs-attention' : '' }}">
     <h3>Interview &amp; Final Evaluation</h3>
     <p>Date: {{ $application->interviewAppointment?->appointment_date->format('F j, Y') ?? '—' }} · Ref: {{ $application->interviewAppointment?->reference_no ?? '—' }}</p>
     @if ($application->stage === 'interview_scheduled' && $actor->canRecordEvaluation())
@@ -126,7 +175,7 @@
 </section>
 @endif
 
-<section class="card detail-section">
+<section class="card detail-section {{ $application->stage === 'accepted_for_clearance' && $actor->canReviewRequirements() ? 'needs-attention' : '' }}">
     <h3>Pre-enrollment Fee Clearance</h3>
     @forelse ($application->feeClearances as $fee)
         <div class="review-item">
@@ -157,7 +206,7 @@
     @endforelse
 </section>
 
-<section class="card detail-section">
+<section class="card detail-section {{ in_array($application->stage, ['eligible_for_official_enrollment','prism_pending'], true) && $actor->canEncodePrism() ? 'needs-attention' : '' }}">
     <h3>Enrollment</h3>
     <p>Enrollment status: <span class="badge">{{ $enrollmentStatus }}</span></p>
     @if($application->prism_reference_no)<p>Enrollment reference: <strong>{{ $application->prism_reference_no }}</strong> · recorded {{ $application->prism_encoded_at?->format('M j, Y g:i A') }}</p>@endif

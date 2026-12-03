@@ -9,10 +9,10 @@
 <h2 class="section-heading">Action needed</h2>
 <p class="muted" style="margin:.25rem 0 .8rem">Open a queue to see the applicants and available actions.</p>
 <div class="grid work-queue">
-    <a class="card" href="{{ route('admin.applications.index', ['queue' => 'requirements']) }}"><div class="queue-title">Requirements awaiting review</div><div class="queue-count">{{ $awaitingReview }}</div><p class="queue-hint">Review submitted documents and notes</p></a>
-    <a class="card" href="{{ route('admin.applications.index', ['queue' => 'results']) }}"><div class="queue-title">Exam results ready to release</div><div class="queue-count">{{ $readyToRelease }}</div><p class="queue-hint">Saved results waiting for publication</p></a>
-    <a class="card" href="{{ route('admin.applications.index', ['queue' => 'fees']) }}"><div class="queue-title">Applicants in fee clearance</div><div class="queue-count">{{ $awaitingClearance }}</div><p class="queue-hint">Verify fees or record an allowed waiver</p></a>
-    <a class="card" href="{{ route('admin.applications.index', ['queue' => 'prism']) }}"><div class="queue-title">Ready for enrollment</div><div class="queue-count">{{ $awaitingPrism }}</div><p class="queue-hint">All requirements and fee clearances are complete</p></a>
+    <a class="card {{ $awaitingReview ? 'needs-attention' : '' }}" href="{{ route('admin.applications.index', ['queue' => 'requirements']) }}"><div class="queue-title">Requirements awaiting review</div><div class="queue-count">{{ $awaitingReview }}</div><p class="queue-hint">Review submitted documents and notes</p></a>
+    <a class="card {{ $readyToRelease ? 'needs-attention' : '' }}" href="{{ route('admin.applications.index', ['queue' => 'results']) }}"><div class="queue-title">Exam results ready to release</div><div class="queue-count">{{ $readyToRelease }}</div><p class="queue-hint">Saved results waiting for publication</p></a>
+    <a class="card {{ $awaitingClearance ? 'needs-attention' : '' }}" href="{{ route('admin.applications.index', ['queue' => 'fees']) }}"><div class="queue-title">Applicants in fee clearance</div><div class="queue-count">{{ $awaitingClearance }}</div><p class="queue-hint">Verify fees or record an allowed waiver</p></a>
+    <a class="card {{ $awaitingPrism ? 'needs-attention' : '' }}" href="{{ route('admin.applications.index', ['queue' => 'prism']) }}"><div class="queue-title">Ready for enrollment</div><div class="queue-count">{{ $awaitingPrism }}</div><p class="queue-hint">All requirements and fee clearances are complete</p></a>
 </div>
 
 <div class="grid">
@@ -45,8 +45,9 @@
                             };
                             $shortLabel = \Illuminate\Support\Str::before($label, ' - ');
                         @endphp
-                        <a class="stage-row {{ $isTerminalGroup ? 'is-terminal' : '' }} {{ $count > 0 ? 'is-active' : '' }}" href="{{ route('admin.applications.index', ['stage' => $key]) }}">
-                            <span class="stage-name">{{ $shortLabel }}</span><span class="stage-count {{ $count > 0 ? 'has-items' : '' }} {{ $isTerminalGroup ? 'is-terminal' : '' }}">{{ $count }}</span>
+                        @php $attentionStage = in_array($key, ['eligibility_pending', 'requirements_submitted', 'requirements_in_review', 'exam_scheduled', 'interview_scheduled', 'accepted_for_clearance', 'eligible_for_official_enrollment', 'prism_pending'], true); @endphp
+                        <a class="stage-row {{ $isTerminalGroup ? 'is-terminal' : '' }} {{ $count > 0 ? 'is-active' : '' }} {{ $attentionStage && $count > 0 ? 'is-attention' : '' }}" href="{{ route('admin.applications.index', ['stage' => $key]) }}">
+                            <span class="stage-name">{{ $shortLabel }}</span><span class="stage-count {{ $count > 0 ? 'has-items' : '' }} {{ $isTerminalGroup ? 'is-terminal' : '' }} {{ $attentionStage && $count > 0 ? 'is-attention' : '' }}">{{ $count }}</span>
                         </a>
                     @endforeach
                 </div>
@@ -55,7 +56,7 @@
     </div>
 </div>
 
-<div class="card">
+<div class="card {{ $readyToRelease ? 'needs-attention' : '' }}">
     <h3>Release exam results</h3>
     <p class="muted">This publishes all saved pass/fail exam results to students. Failed applications receive a {{ config('cics.dispose_days') }}-day disposal date.</p>
     <form method="POST" action="{{ route('admin.results.release') }}" onsubmit="return confirm('Release all saved exam results now?')">

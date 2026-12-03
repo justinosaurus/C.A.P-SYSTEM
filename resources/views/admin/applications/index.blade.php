@@ -21,11 +21,19 @@
         </tr></thead>
         <tbody>
         @forelse ($applications as $a)
-            <tr>
+            @php
+                $needsAttention = match (true) {
+                    in_array($a->stage, ['eligibility_pending', 'requirements_submitted', 'requirements_in_review', 'accepted_for_clearance'], true) => auth()->user()->canReviewRequirements(),
+                    in_array($a->stage, ['exam_scheduled', 'interview_scheduled'], true) => auth()->user()->canRecordEvaluation(),
+                    in_array($a->stage, ['eligible_for_official_enrollment', 'prism_pending'], true) => auth()->user()->canEncodePrism(),
+                    default => false,
+                };
+            @endphp
+            <tr class="{{ $needsAttention ? 'is-attention' : '' }}">
                 <td data-label="Student">{{ $a->user->name }}@unless($encoderOnly)<br><span class="muted">{{ $a->user->email }}</span>@endunless</td>
                 <td data-label="Applicant type">{{ $a->user->profile?->student_status ?? '—' }}<br><span class="muted">{{ $a->user->profile?->course_applied }}</span></td>
                 @php $displayStage = match ($a->stage) { 'prism_pending' => 'Enrollment in progress', 'officially_enrolled' => 'Enrolled', default => $a->stage_label }; @endphp
-                <td data-label="Stage"><span class="badge" title="{{ $displayStage }}">{{ \Illuminate\Support\Str::before($displayStage, ' - ') }}</span></td>
+                <td data-label="Stage"><span class="badge {{ $needsAttention ? 'warn' : (in_array($a->stage, ['officially_enrolled'], true) ? 'ok' : (in_array($a->stage, ['exam_failed','not_approved','closed_rejected','closed_ineligible','closed_failed','closed_withdrawn','closed_expired'], true) ? 'bad' : '')) }}" title="{{ $displayStage }}">{{ \Illuminate\Support\Str::before($displayStage, ' - ') }}</span></td>
                 @unless($encoderOnly)
                     <td data-label="Exam">{{ $a->examAppointment?->appointment_date->format('M j, Y') ?? '—' }}<br>@if($a->exam_result)<span class="badge {{ $a->exam_result==='passed'?'ok':'bad' }}">{{ $a->exam_result }}</span>@endif</td>
                     <td data-label="Interview">{{ $a->interviewAppointment?->appointment_date->format('M j, Y') ?? '—' }}</td>
