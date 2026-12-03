@@ -171,8 +171,9 @@ if (form && message && configElement) {
                         await api.sendEmailVerification(credential.user, {
                             url: verificationUrlFor(email).toString(),
                         });
-                    } catch {
-                        setMessage('Account created, but Firebase could not send the verification email. Go to login and try again to resend it.');
+                    } catch (error) {
+                        const code = error.code || 'unknown error';
+                        setMessage(`Account created, but Firebase could not send the verification email (${code}). ${firebaseErrorMessage(error)} You can try again from the verification page or login screen.`);
                         return;
                     }
 
