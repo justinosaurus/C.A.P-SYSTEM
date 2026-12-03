@@ -3,6 +3,7 @@
 @section('content')
 @php
     $p = $application->user->profile;
+    $catEvidence = $application->documents->where('requirement_key', 'cat_pass_evidence')->sortByDesc('id')->first();
     $actor = auth()->user();
     $canReview = $actor->canReviewRequirements();
     $canEvaluate = $actor->canRecordEvaluation();
@@ -21,13 +22,14 @@
         in_array($application->stage, ['eligibility_pending', 'eligible'], true) => ['number' => 1, 'label' => 'CAT eligibility'],
         in_array($application->stage, ['requirements_submitted', 'requirements_in_review', 'requirements_returned', 'requirements_approved'], true) => ['number' => 2, 'label' => 'Requirements'],
         in_array($application->stage, ['exam_scheduled', 'exam_passed', 'exam_failed'], true) => ['number' => 3, 'label' => 'CICS exam'],
-        in_array($application->stage, ['interview_scheduled', 'accepted_for_clearance', 'not_approved'], true) => ['number' => 4, 'label' => 'Interview'],
-        in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true) => ['number' => 5, 'label' => 'Fee clearance & PRISM'],
-        default => ['number' => 6, 'label' => 'Closed'],
+        in_array($application->stage, ['interview_scheduled', 'not_approved'], true) => ['number' => 4, 'label' => 'Interview'],
+        $application->stage === 'accepted_for_clearance' => ['number' => 5, 'label' => 'Fee clearance'],
+        in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending', 'officially_enrolled'], true) => ['number' => 6, 'label' => 'Enrollment'],
+        default => ['number' => 7, 'label' => 'Closed'],
     };
     $stageTone = in_array($application->stage, ['officially_enrolled'], true) ? 'complete' : (in_array($application->stage, ['exam_failed', 'not_approved', 'closed_rejected', 'closed_ineligible', 'closed_failed', 'closed_withdrawn', 'closed_expired'], true) ? 'closed' : 'attention');
     $nextAction = match ($application->stage) {
-        'eligibility_pending' => 'Confirm the CAT pass and record its reference.',
+        'eligibility_pending' => $catEvidence ? 'Review the uploaded CAT result and record its reference.' : 'Waiting for the applicant to upload CAT pass evidence.',
         'eligible' => 'Waiting for the applicant to upload and submit requirements.',
         'requirements_submitted', 'requirements_in_review' => 'Review every current document and save the decisions together.',
         'requirements_returned' => 'Waiting for the applicant to replace the returned documents.',
@@ -38,13 +40,14 @@
         'interview_scheduled' => 'Record the interview decision and notes.',
         'accepted_for_clearance' => 'Verify both fee clearances or record an authorized waiver.',
         'not_approved' => 'Evaluation ended. Review the audit history for the decision.',
-        'eligible_for_official_enrollment' => 'College staff can begin the PRISM handoff.',
-        'prism_pending' => 'Record the official PRISM enrollment reference when encoding is complete.',
+        'eligible_for_official_enrollment' => 'College staff can begin recording enrollment.',
+        'prism_pending' => 'Record the enrollment reference when processing is complete.',
         'officially_enrolled' => 'Enrollment is complete.',
         default => 'This application is closed. Review the audit history for details.',
     };
     $needsStaffAction = match ($application->stage) {
-        'eligibility_pending', 'requirements_submitted', 'requirements_in_review', 'accepted_for_clearance' => $canReview,
+        'eligibility_pending' => $canReview && $catEvidence !== null,
+        'requirements_submitted', 'requirements_in_review', 'accepted_for_clearance' => $canReview,
         'exam_scheduled', 'interview_scheduled' => $canEvaluate,
         'eligible_for_official_enrollment', 'prism_pending' => $canEncode,
         default => false,
@@ -54,20 +57,20 @@
     } elseif (in_array($application->stage, ['exam_scheduled', 'interview_scheduled'], true) && !$canEvaluate) {
         $nextAction = 'Waiting for evaluation staff to complete this step.';
     } elseif (in_array($application->stage, ['eligible_for_official_enrollment', 'prism_pending'], true) && !$canEncode) {
-        $nextAction = 'Waiting for the authorized PRISM encoder to complete this step.';
+        $nextAction = 'Waiting for authorized enrollment staff to complete this step.';
     }
-    $isClosedStage = $phase['number'] === 6;
+    $isClosedStage = $phase['number'] === 7;
 @endphp
 <p><a href="{{ route('admin.applications.index') }}">← All applications</a></p>
 
 <section class="stage-summary {{ $stageTone }} {{ $needsStaffAction ? 'needs-attention' : '' }}" aria-labelledby="stage-summary-title">
     <div class="stage-summary-top">
-        <div><p class="eyebrow">{{ $isClosedStage ? 'Application workflow closed' : 'Application stage · Phase '.$phase['number'].' of 5' }}</p><h1 id="stage-summary-title">{{ $phase['label'] }}</h1></div>
+        <div><p class="eyebrow">{{ $isClosedStage ? 'Application workflow closed' : 'Application stage · Phase '.$phase['number'].' of 6' }}</p><h1 id="stage-summary-title">{{ $phase['label'] }}</h1></div>
         <span class="badge {{ $needsStaffAction ? 'warn' : ($stageTone === 'complete' ? 'ok' : ($stageTone === 'closed' ? 'bad' : '')) }}">{{ $displayStage }}</span>
     </div>
     @if(!$isClosedStage)
     <ol class="stage-progress" aria-label="Application workflow progress">
-        @foreach (['CAT eligibility', 'Requirements', 'CICS exam', 'Interview', 'Fee clearance & PRISM'] as $stepIndex => $stepLabel)
+        @foreach (['CAT eligibility', 'Requirements', 'CICS exam', 'Interview', 'Fee clearance', 'Enrollment'] as $stepIndex => $stepLabel)
             <li class="{{ $stepIndex + 1 < $phase['number'] ? 'is-done' : ($stepIndex + 1 === $phase['number'] ? 'is-current' : '') }}"><span>{{ $stepIndex + 1 }}</span>{{ $stepLabel }}</li>
         @endforeach
     </ol>
@@ -83,13 +86,16 @@
         @if($canReview || $canEvaluate)
             <p>{{ $p?->contact_number }}<br>{{ $p?->address }}</p>
             <p class="muted">CAT: {{ $application->cat_status ?? '—' }} {{ $application->cat_reference_no ? ' · Ref '.$application->cat_reference_no : '' }}</p>
+            <p>CAT pass evidence: @if($catEvidence)<a href="{{ route('admin.documents.show', $catEvidence) }}" target="_blank" rel="noopener">{{ $catEvidence->original_name }}</a> <span class="muted">(version {{ $catEvidence->version }})</span>@else<span class="muted">Waiting for student upload</span>@endif</p>
         @endif
-        @if($application->stage === 'eligibility_pending' && $canReview)
+        @if($application->stage === 'eligibility_pending' && $canReview && $catEvidence)
             <form method="POST" action="{{ route('admin.applications.eligibility', $application) }}" class="row">
                 @csrf @method('PATCH')
                 <label class="sr-only" for="cat-reference">CAT reference number</label><input id="cat-reference" type="text" name="cat_reference_no" placeholder="CAT reference number" required>
                 <button class="btn sm">Confirm CAT eligibility</button>
             </form>
+        @elseif($application->stage === 'eligibility_pending' && $canReview)
+            <p class="muted">Eligibility review opens after the applicant uploads CAT pass evidence.</p>
         @endif
     </section>
 
@@ -97,7 +103,7 @@
 
 @if($canReview)
 @php
-    $latestDocuments = $application->documents->sortByDesc('id')->unique('label');
+    $latestDocuments = $application->documents->reject(fn ($document) => $document->requirement_key === 'cat_pass_evidence' || $document->label === 'Admission Test Result')->sortByDesc('id')->unique('label');
     $reviewableDocuments = $latestDocuments->reject(fn ($document) => $document->isApprovedOrWaived());
     $canSubmitDocumentReview = $actor->canReviewRequirements()
         && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true)
@@ -179,7 +185,8 @@
     <h3>Pre-enrollment Fee Clearance</h3>
     @forelse ($application->feeClearances as $fee)
         <div class="review-item">
-            <p><strong>{{ $fee->label }}</strong> — <span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ str_replace('_', ' ', $fee->status) }}</span></p>
+            <p><strong>{{ $fee->label }}</strong> — <span class="badge {{ $fee->isCleared() ? 'ok' : ($fee->status === 'pending_verification' ? 'warn' : 'bad') }}">{{ $fee->status === 'verified_paid' ? 'Approved' : ($fee->status === 'waived' ? 'Waived' : str_replace('_', ' ', $fee->status)) }}</span></p>
+            @if(!$fee->isCleared())
             @if($canReview || $canEvaluate)
                 <p class="muted">Ref: {{ $fee->reference_no ?? '—' }}
                     @if($fee->proof_path) · <a href="{{ route('admin.fee-proofs.show', $fee) }}" target="_blank" rel="noopener">View payment proof</a>@endif
@@ -188,9 +195,10 @@
             @if($actor->canReviewRequirements())
                 <form method="POST" action="{{ route('admin.applications.fees.verify', [$application, $fee]) }}" class="row" style="margin-top:.25rem">
                     @csrf @method('PATCH')
-                    <div><label for="fee-status-{{ $fee->id }}">Verification status</label><select id="fee-status-{{ $fee->id }}" name="status"><option value="verified_paid">Verified paid</option><option value="pending_verification">Still verifying</option><option value="unpaid">Unpaid / rejected</option></select></div>
-                    <div><label for="fee-note-{{ $fee->id }}">Verification note</label><input id="fee-note-{{ $fee->id }}" type="text" name="notes" placeholder="Required when confirming payment"></div>
-                    <button class="btn sm">Update verification</button>
+                    <div><label for="fee-status-{{ $fee->id }}">In-person payment status</label><select id="fee-status-{{ $fee->id }}" name="status" required><option value="" disabled selected>Select payment status</option><option value="verified_paid">Payment received in person</option><option value="unpaid">Not paid yet</option></select></div>
+                    <div><label for="fee-reference-{{ $fee->id }}">Receipt/reference no. (optional)</label><input id="fee-reference-{{ $fee->id }}" type="text" name="reference_no" maxlength="100" value="{{ $fee->reference_no }}"></div>
+                    <div><label for="fee-note-{{ $fee->id }}">Staff payment note</label><input id="fee-note-{{ $fee->id }}" type="text" name="notes" placeholder="Who received payment or cashier receipt reference"></div>
+                    <button class="btn sm">Record payment status</button>
                 </form>
             @endif
             @if($actor->canRecordEvaluation() && !$fee->isCleared())
@@ -199,6 +207,7 @@
                     <label class="sr-only" for="fee-waiver-{{ $fee->id }}">Reason for fee waiver</label><input id="fee-waiver-{{ $fee->id }}" type="text" name="reason" placeholder="Reason for fee waiver (required)" required>
                     <button class="btn sm warn" onclick="return confirm('Record a waiver for this fee?')">Waive fee</button>
                 </form>
+            @endif
             @endif
         </div>
     @empty
