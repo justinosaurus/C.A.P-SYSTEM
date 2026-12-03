@@ -53,7 +53,7 @@ Route::middleware(['auth', 'role:admin,admissions_staff,admissions_admin,prism_e
     Route::get('/applications', [Admin\ApplicationController::class, 'index'])->name('applications.index');
     Route::get('/applications/{application}', [Admin\ApplicationController::class, 'show'])->name('applications.show');
     Route::patch('/applications/{application}/eligibility', [Admin\ApplicationController::class, 'confirmEligibility'])->name('applications.eligibility');
-    Route::patch('/applications/{application}/documents/{document}/review', [Admin\ApplicationController::class, 'reviewDocument'])->name('applications.documents.review');
+    Route::patch('/applications/{application}/documents/review', [Admin\ApplicationController::class, 'reviewDocuments'])->name('applications.documents.review');
     Route::patch('/applications/{application}/exam-result', [Admin\ApplicationController::class, 'examResult'])->name('applications.exam-result');
     Route::post('/results/release', [Admin\ApplicationController::class, 'releaseResults'])->name('results.release');
     Route::patch('/applications/{application}/interview-result', [Admin\ApplicationController::class, 'interviewResult'])->name('applications.interview-result');

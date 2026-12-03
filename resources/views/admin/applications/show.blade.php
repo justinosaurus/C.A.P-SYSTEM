@@ -58,25 +58,34 @@
 @if($canReview)
 <section class="card detail-section">
         <h3>Requirements (manual review)</h3>
+        @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true))
+        <form method="POST" action="{{ route('admin.applications.documents.review', $application) }}">
+            @csrf @method('PATCH')
+        @endif
         @forelse ($application->documents->sortByDesc('id')->unique('label') as $d)
             <div class="review-item">
                 <div><a href="{{ route('admin.documents.show', $d) }}" target="_blank" rel="noopener">{{ $d->label }}</a> <span class="muted">({{ $d->original_name }})</span></div>
                 <div>Status: <span class="badge {{ $d->isApprovedOrWaived() ? 'ok' : (in_array($d->status,['rejected','resubmission_requested']) ? 'bad' : 'warn') }}">{{ str_replace('_', ' ', $d->status) }}</span></div>
                 @if($d->student_visible_note)<div class="muted">Note: {{ $d->student_visible_note }}</div>@endif
                 @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true))
-                    <form method="POST" action="{{ route('admin.applications.documents.review', [$application, $d]) }}" class="review-form">
-                        @csrf @method('PATCH')
-                        <div><label for="review-status-{{ $d->id }}">Review decision</label><select id="review-status-{{ $d->id }}" name="status">
+                        <div class="review-form">
+                        <div><label for="review-status-{{ $d->id }}">Review decision</label><select id="review-status-{{ $d->id }}" name="documents[{{ $d->id }}][status]" required>
+                            <option value="" selected disabled>Select a decision</option>
                             @foreach (['approved','rejected','resubmission_requested','waived'] as $s)
                                 <option value="{{ $s }}">{{ $s }}</option>
                             @endforeach
                         </select></div>
-                        <div><label for="review-note-{{ $d->id }}">Staff note <span class="muted">(required for reject or resubmission)</span></label><input id="review-note-{{ $d->id }}" type="text" name="note" placeholder="Explain what the student needs to know"></div>
-                        <button class="btn sm">Save review</button>
-                    </form>
+                        <div><label for="review-note-{{ $d->id }}">Staff note <span class="muted">(required for reject or resubmission)</span></label><input id="review-note-{{ $d->id }}" type="text" name="documents[{{ $d->id }}][note]" placeholder="Explain what the student needs to know"></div>
+                        </div>
                 @endif
             </div>
         @empty <p class="muted">No documents uploaded.</p> @endforelse
+        @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true) && $application->documents->isNotEmpty())
+            <button class="btn sm">Save review</button>
+        @endif
+        @if($actor->canReviewRequirements() && in_array($application->stage, ['requirements_submitted','requirements_in_review'], true))
+        </form>
+        @endif
 </section>
 @endif
 

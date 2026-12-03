@@ -123,35 +123,58 @@ class ApplicationWorkflow
 
     public function reviewDocument(Application $application, Document $document, User $actor, string $status, ?string $note = null): Document
     {
-        $this->assertActorCan($actor, 'canReviewRequirements');
-        if ($document->application_id !== $application->id) {
-            abort(404);
-        }
-        if (! in_array($application->stage, ['requirements_submitted', 'requirements_in_review'], true)) {
-            throw WorkflowException::invalidTransition($application->stage, $application->stage, 'Documents can only be reviewed during requirements review.');
-        }
-        if (! in_array($status, [Document::STATUS_APPROVED, Document::STATUS_REJECTED, Document::STATUS_RESUBMISSION_REQUESTED, Document::STATUS_WAIVED], true)) {
-            throw ValidationException::withMessages(['status' => 'Invalid document review status.']);
-        }
-        if (in_array($status, [Document::STATUS_REJECTED, Document::STATUS_RESUBMISSION_REQUESTED], true) && blank($note)) {
-            throw ValidationException::withMessages(['note' => 'A student-visible reason is required when returning a document.']);
-        }
-
-        $old = ['status' => $document->status, 'review_notes' => $document->review_notes];
-        $document->update([
-            'status' => $status,
-            'review_notes' => $note,
-            'student_visible_note' => $note,
-            'reviewed_by' => $actor->id,
-            'reviewed_at' => now(),
-        ]);
-
-        $this->log($application, $actor, 'document_reviewed', $application->stage, $application->stage, Document::class, $document->id, $old, [
-            'status' => $status, 'review_notes' => $note,
-        ], $note);
-
-        $this->syncRequirementsStage($application->fresh(), $actor);
+        $this->reviewDocuments($application, $actor, [$document->id => ['status' => $status, 'note' => $note]]);
         return $document->fresh();
+    }
+
+    public function reviewDocuments(Application $application, User $actor, array $reviews): void
+    {
+        $this->assertActorCan($actor, 'canReviewRequirements');
+        DB::transaction(function () use ($application, $actor, $reviews) {
+            $application = Application::query()->lockForUpdate()->findOrFail($application->id);
+            if (! in_array($application->stage, ['requirements_submitted', 'requirements_in_review'], true)) {
+                throw WorkflowException::invalidTransition($application->stage, $application->stage, 'Documents can only be reviewed during requirements review.');
+            }
+
+            $latestDocumentIds = $application->documents()
+                ->selectRaw('MAX(id) as id')
+                ->groupBy('label')
+                ->pluck('id')
+                ->map(fn ($id) => (string) $id)
+                ->all();
+            $reviewedDocumentIds = array_map('strval', array_keys($reviews));
+            sort($latestDocumentIds);
+            sort($reviewedDocumentIds);
+            if ($reviewedDocumentIds !== $latestDocumentIds) {
+                throw ValidationException::withMessages(['documents' => 'Review every latest document version on this page. Refresh and try again.']);
+            }
+
+            foreach ($reviews as $documentId => $review) {
+                $document = Document::query()->where('application_id', $application->id)->lockForUpdate()->findOrFail($documentId);
+                $status = $review['status'];
+                $note = $review['note'] ?? null;
+                if (! in_array($status, [Document::STATUS_APPROVED, Document::STATUS_REJECTED, Document::STATUS_RESUBMISSION_REQUESTED, Document::STATUS_WAIVED], true)) {
+                    throw ValidationException::withMessages(["documents.{$documentId}.status" => 'Invalid document review status.']);
+                }
+                if (in_array($status, [Document::STATUS_REJECTED, Document::STATUS_RESUBMISSION_REQUESTED], true) && blank($note)) {
+                    throw ValidationException::withMessages(["documents.{$documentId}.note" => 'A student-visible reason is required when returning a document.']);
+                }
+
+                $old = ['status' => $document->status, 'review_notes' => $document->review_notes];
+                $document->update([
+                    'status' => $status,
+                    'review_notes' => $note,
+                    'student_visible_note' => $note,
+                    'reviewed_by' => $actor->id,
+                    'reviewed_at' => now(),
+                ]);
+                $this->log($application, $actor, 'document_reviewed', $application->stage, $application->stage, Document::class, $document->id, $old, [
+                    'status' => $status, 'review_notes' => $note,
+                ], $note);
+            }
+
+            $this->syncRequirementsStage($application->fresh(), $actor);
+        });
     }
 
     public function syncRequirementsStage(Application $application, User $actor): Application

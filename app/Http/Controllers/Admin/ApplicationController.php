@@ -74,16 +74,18 @@ class ApplicationController extends Controller
         return back()->with('success', 'CAT eligibility confirmed. Applicant can now submit college requirements.');
     }
 
-    public function reviewDocument(Request $request, Application $application, Document $document)
+    public function reviewDocuments(Request $request, Application $application)
     {
         abort_unless(auth()->user()->canReviewRequirements(), 403);
         $data = $request->validate([
-            'status' => ['required', Rule::in([Document::STATUS_APPROVED, Document::STATUS_REJECTED, Document::STATUS_RESUBMISSION_REQUESTED, Document::STATUS_WAIVED])],
-            'note' => ['nullable', 'string', 'max:1000'],
+            'documents' => ['required', 'array', 'min:1'],
+            'documents.*' => ['required', 'array:status,note'],
+            'documents.*.status' => ['required', Rule::in([Document::STATUS_APPROVED, Document::STATUS_REJECTED, Document::STATUS_RESUBMISSION_REQUESTED, Document::STATUS_WAIVED])],
+            'documents.*.note' => ['nullable', 'string', 'max:1000'],
         ]);
-        $this->workflow->reviewDocument($application, $document, auth()->user(), $data['status'], $data['note'] ?? null);
+        $this->workflow->reviewDocuments($application, auth()->user(), $data['documents']);
 
-        return back()->with('success', 'Document review saved.');
+        return back()->with('success', 'Document reviews saved.');
     }
 
     public function examResult(Request $request, Application $application)
